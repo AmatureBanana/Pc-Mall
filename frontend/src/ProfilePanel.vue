@@ -119,10 +119,10 @@ onUnmounted(() => { active = false; clearSecrets(); emit('busy', false) })
             <ElButton type="primary" native-type="submit" :loading="working === 'nickname'">保存昵称</ElButton>
           </fieldset></form>
         </section>
-        <section v-else><h2>修改密码</h2><p>修改成功后，所有旧会话将失效，需要重新登录。</p>
+        <section v-else><h2>修改密码</h2><p>修改密码后，其他设备会自动退出登录。请在当前页面用新密码重新登录。</p>
           <form class="auth-form" @submit.prevent="savePassword"><fieldset :disabled="!!working">
             <label>旧密码<input v-model="oldPassword" aria-label="旧密码" type="password" autocomplete="current-password" required/></label>
-            <label>新密码<input v-model="newPassword" aria-label="新密码" aria-describedby="new-password-help" type="password" autocomplete="new-password" required/><small id="new-password-help">8～64 个字符，UTF-8 编码不超过 72 字节</small></label>
+            <label>新密码<input v-model="newPassword" aria-label="新密码" aria-describedby="new-password-help" type="password" autocomplete="new-password" required/><small id="new-password-help">8～64 个字符，可使用中英文、数字和符号。</small></label>
             <label>确认新密码<input v-model="confirmPassword" aria-label="确认新密码" type="password" autocomplete="new-password" required/></label>
             <ElButton type="primary" native-type="submit" :loading="working === 'password'">修改密码并重新登录</ElButton>
           </fieldset></form>

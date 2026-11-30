@@ -61,7 +61,7 @@ test('task21: the mobile welcome screen and recommendation dialog fit the viewpo
   await expect(welcome.getByRole('article')).toHaveCount(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: '../docs/evidence/task21-welcome-mobile.png', fullPage: true, animations: 'disabled' })
-  await welcome.getByRole('button', { name: '办公推荐 · 开始推荐' }).click()
+  await welcome.getByRole('button', { name: '办公推荐 · 按预算推荐' }).click()
   const dialog = page.getByRole('dialog', { name: '办公推荐' })
   await expect(dialog).toBeInViewport()
   const bounds = await dialog.boundingBox()

@@ -32,9 +32,9 @@ export async function recommend(scenario: Scenario, budget: string, signal: Abor
     if (signal.aborted || cause instanceof AuthError && ['INVALID_INPUT', 'SYSTEM_ERROR'].includes(cause.code ?? '')) throw cause
     throw new Error('推荐服务暂不可用，请稍后重试。')
   }
-  if (!value || typeof value !== 'object') throw new Error('推荐结果格式异常，请重新推荐。')
+  if (!value || typeof value !== 'object') throw new Error('暂时无法显示推荐方案，请重新生成。')
   const result = value as Record<string, unknown>
-  if (typeof result.message !== 'string') throw new Error('推荐结果缺少说明，请重新推荐。')
+  if (typeof result.message !== 'string') throw new Error('暂时无法显示推荐方案，请重新生成。')
   if (result.scenario === scenario && failureStatuses.some(status => status === result.status)) return value as Recommendation
   const plan = value as RecommendationPlan
   const requiresGpu = scenario !== 'OFFICE'
@@ -56,16 +56,16 @@ export async function recommend(scenario: Scenario, budget: string, signal: Abor
     || new Set(plan.items.map(item => item.category)).size !== plan.items.length
     || !['CPU', 'MOTHERBOARD', 'MEMORY', 'SSD', 'PSU', 'CASE', 'COOLER'].every(category => plan.items.some(item => item.category === category))
     || !Array.isArray(plan.reasons) || !plan.reasons.every(reason => typeof reason === 'string')) {
-    throw new Error('推荐结果未通过完整性验证，请重新推荐。')
+    throw new Error('暂时无法显示完整的推荐方案，请重新生成。')
   }
   const cpu = plan.items.find(item => item.category === 'CPU')
   const gpu = plan.items.some(item => item.category === 'GPU')
   if (!cpu || (!gpu && (requiresGpu || plan.integratedGraphicsCpuId !== cpu.productId))
     || (gpu && plan.integratedGraphicsCpuId !== null)) {
-    throw new Error('推荐显卡选择无效，请重新推荐。')
+    throw new Error('暂时无法确认方案里的显卡，请重新生成。')
   }
   if (!isCompatibility(plan.compatibility, recommendedWorkspace(plan)) || !plan.compatibility.corePassed) {
-    throw new Error('推荐方案的兼容检测未通过验证，请重新推荐。')
+    throw new Error('暂时无法确认配件能否搭配，请重新生成方案。')
   }
   return plan
 }

@@ -19,7 +19,7 @@ async function register(page: Page) {
 }
 
 async function signIn(page: Page, credentials: { username: string; password: string }) {
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
@@ -114,9 +114,9 @@ test('mixed server quote reconfirms a concurrent price change and unselected inv
     const dialog = page.getByRole('dialog', { name: '创建订单' })
     await expect(dialog.getByRole('alert')).toContainText('发生变化')
     await expect(dialog).toContainText('100.00 → ¥100.01')
-    await expect(dialog.getByLabel('服务端选中总额')).toHaveText('¥10,302.52')
-    await dialog.getByRole('button', { name: '确认并重新核验报价' }).click()
-    await expect(dialog.getByRole('status')).toContainText('预检查通过')
+    await expect(dialog.getByLabel('订单合计')).toHaveText('¥10,302.52')
+    await dialog.getByRole('button', { name: '确认并更新报价' }).click()
+    await expect(dialog.getByRole('status')).toContainText('所选商品的价格、库存与配件搭配已确认')
     await page.screenshot({ path: test.info().outputPath('checkout-confirmed.png'), fullPage: true, animations: 'disabled' })
     await dialog.getByRole('button', { name: '返回购物车' }).click()
     expect((await write(admin, `${productPath}/stock`, { delta: -4, reason: '未选中失效项验收' })).status()).toBe(200)
@@ -127,8 +127,8 @@ test('mixed server quote reconfirms a concurrent price change and unselected inv
     await page.route('**/api/orders', route => route.fulfill({ status: 503,
       json: { code: 'CART_UNAVAILABLE', message: '预结算测试阻止实际下单' } }))
     await cartPage(page).getByRole('button', { name: '结算订单', exact: true }).click()
-    await expect(dialog.getByLabel('服务端选中总额')).toHaveText('¥10,102.50')
-    await expect(dialog.getByRole('alert')).toContainText('下单结果暂未确认')
+    await expect(dialog.getByLabel('订单合计')).toHaveText('¥10,102.50')
+    await expect(dialog.getByRole('alert')).toContainText('下单结果暂未同步')
     expect((await (await page.request.get('/api/cart')).json()).data.lineCount).toBe(2)
     expect((await (await admin.get(productPath)).json()).data.product.stock).toBe(0)
   } finally {

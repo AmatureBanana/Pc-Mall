@@ -160,7 +160,7 @@ test('configuration summaries show only key parts by default and expanded parts 
   await page.reload()
   await expect(toggle).toHaveAttribute('aria-expanded', 'false')
   await card.getByRole('link', { name: '查看详情', exact: true }).click()
-  const detail = page.getByRole('main', { name: '订单结果' }).getByRole('region', { name: '成交配置组', exact: true })
+  const detail = page.getByRole('main', { name: '订单详情' }).getByRole('region', { name: '整套装机方案', exact: true })
   await expect(detail.locator('tbody tr')).toHaveText([
     /Intel Core i5-14600K/, /利民 PA120/, /华硕 TUF/, /金士顿 FURY/, /NVIDIA GeForce RTX 4060/,
     /西数 WD_BLACK/, /美商海盗船/, /侧透 ATX/,

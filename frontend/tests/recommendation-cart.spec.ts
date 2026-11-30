@@ -16,7 +16,7 @@ async function register(page: Page) {
 }
 
 async function signIn(page: Page, username: string) {
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(username)
   await login.getByLabel('密码', { exact: true }).fill(password)
   await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -26,7 +26,7 @@ async function signIn(page: Page, username: string) {
 async function recommendation(page: Page, label: string) {
   await page.getByRole('button', { name: new RegExp(`^${label}推荐 ·`) }).click()
   const dialog = page.getByRole('dialog', { name: `${label}推荐`, exact: true })
-  await dialog.getByLabel('预算（CNY）').fill('20000')
+  await dialog.getByLabel('你的预算（元）').fill('20000')
   await dialog.getByRole('button', { name: `生成${label}方案` }).click()
   const plan = dialog.getByRole('region', { name: `${label}推荐方案` })
   await expect(plan).toBeVisible()
@@ -42,7 +42,7 @@ async function importRecommendation(page: Page, plan: Locator) {
   await plan.getByRole('button', { name: '转入 DIY 调整', exact: true }).click()
   await expect(page).toHaveURL(/#diy$/)
   await expect(page.getByRole('region', { name: '当前配置' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: '统一登录' })).not.toBeVisible()
+  await expect(page.getByRole('dialog', { name: '登录装机猫' })).not.toBeVisible()
   await expect(page.getByRole('dialog', { name: '转入购物车' })).not.toBeVisible()
 }
 

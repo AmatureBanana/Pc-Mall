@@ -14,11 +14,11 @@ final class CatalogScoreEstimate {
             case "CPU" -> {
                 var multiCore = number(fields,"geekbench7MultiCore","分");
                 if (multiCore != null) {
-                    yield scaled(multiCore,25000,"CPU 多核估算分","按 Geekbench 7 多核成绩估算，25000 分对应满分。",referenceNote);
+                    yield scaled(multiCore,25000,"CPU 多核估算分","用 Geekbench 7 多核成绩估算的参考分，方便在缺少渲染基准时比较。",referenceNote);
                 }
-                yield scaled(number(fields,"cores","核"),32,"CPU 核心数估算分","仅按标称核心数估算，32 核对应满分。",referenceNote);
+                yield scaled(number(fields,"cores","核"),32,"CPU 核心数估算分","按 CPU 核心数量估算的参考分。",referenceNote);
             }
-            case "GPU" -> scaled(number(fields,"vram","GB"),32,"显存估算分","仅按标称显存容量估算，32 GB 对应满分，未计入图形算力。",referenceNote);
+            case "GPU" -> scaled(number(fields,"vram","GB"),32,"显存估算分","按显存容量估算的参考分，方便比较显卡的显存大小。",referenceNote);
             case "MEMORY" -> capacity(number(fields,"totalCapacity","GB"),true,referenceNote);
             case "SSD" -> capacity(number(fields,"capacity","GB"),false,referenceNote);
             default -> null;
@@ -35,8 +35,7 @@ final class CatalogScoreEstimate {
     private static ProductPerformanceTags.Tag capacity(JsonNode field, boolean memory, String referenceNote) {
         if (field == null) return null;
         var score = PerformanceScores.capacityEstimate(field.path("value").decimalValue(),memory);
-        return estimate(field,score,"容量估算分", "按标称容量在现有容量档位间估算，未计入"
-                + (memory ? "速率和时序。" : "顺序读写速度。"),referenceNote);
+        return estimate(field,score,"容量估算分", "按标称容量档位估算的参考分。",referenceNote);
     }
 
     private static ProductPerformanceTags.Tag estimate(JsonNode field, BigDecimal score, String label, String note, String referenceNote) {

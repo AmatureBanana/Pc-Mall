@@ -12,6 +12,8 @@ CPU/GPU的有效参考固定Blender 4.3.0、Windows及明确后端：CPU用CPU�
 
 `PerformanceReferences.read(productId)` 提供后续推荐复用的公开业务入口。公开商品详情在CPU/GPU/MEMORY/SSD时增加 `performance: {state,score,mappingVersion,reference,note}`，`score`始终显式返回十进制字符串或null。状态为VALID、MISSING、INVALID、STALE；其他类别不附性能对象。只有VALID有规范分，不能以零替代缺失。容量分从当前结构化参数计算并检查来源，SSD还检查原始单位与规范GB一致。原始容量仍在商品参数中保留。
 
+买家详情用「Blender 渲染参考分」说明 CPU 或显卡的渲染对比用途。缺少参考时显示「暂未收录渲染参考分」，可用的规格估算另行标注。缺少 Geekbench 7 数据时显示「暂未收录该型号跑分」。映射版本可展开「规格档案与数据来源」查看。
+
 CPU型号精确匹配品牌与型号，Intel K/KF不能互换。GPU保留准确商品型号、boardVariant和vram，允许有依据的GPU型号级参考：FE或AMD公版后缀不当作基准设备名。记录绑定商品品牌、型号和GPU变体/显存快照；这些信息改变后为STALE，需要重新核验。价格、库存等无关变更不会让参考分失效，但仍参与商品revision并发保护。
 
 此分数是本项目内部的渲染/容量策略，不是Blender发布的等级，不代表游戏FPS或整机通用性能。GPU设备名不能证明板卡厂商和变体，页面及matchNote明确为型号级参考；已确认的场景权重没有在线编辑入口。

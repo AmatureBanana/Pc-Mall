@@ -2,8 +2,9 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ElButton, ElMessageBox } from 'element-plus'
 import ScoreDisplay from './ScoreDisplay.vue'
+import { quickBudgets } from './beginnerGuide'
 import { formatPrice } from './catalog'
-import { restoreWorkspace } from './diy'
+import { restoreWorkspace, type HardwareCategory } from './diy'
 import { recommend, queueRecommendation, recommendationScenarios, scoreComponents, scoreLabels,
   type Recommendation, type Scenario } from './recommendation'
 
@@ -15,6 +16,11 @@ const busy = ref(false)
 const importing = ref(false)
 const error = ref('')
 const result = ref<Recommendation | null>(null)
+const scoringReasonCount = 3 // The API orders minimums, weights and price preference before the hardware highlights.
+function recommendedPart(category: HardwareCategory) {
+  const plan = result.value
+  return plan?.status === 'SUCCESS' ? plan.items.find(item => item.category === category)?.product : undefined
+}
 const weightedComponents = computed(() => {
   const plan = result.value
   return plan?.status === 'SUCCESS' ? scoreComponents.filter(key => plan.weights[key] > 0) : []
@@ -36,7 +42,7 @@ onUnmounted(reset)
 async function generate() {
   reset()
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(budget.value) || Number(budget.value) <= 0) {
-    error.value = '请输入大于 0、最多两位小数的 CNY 预算。'; return
+    error.value = '请输入大于 0 的预算金额（最多两位小数）。'; return
   }
   const current = new AbortController()
   request = current; busy.value = true
@@ -66,20 +72,30 @@ async function transfer() {
 <template>
   <div class="scenario-recommendation">
     <form class="recommendation-budget" @submit.prevent="generate">
-      <label for="recommendation-budget">预算（CNY）<span>¥ <input id="recommendation-budget" v-model="budget" inputmode="decimal" maxlength="13" placeholder="例如 6000.00" :disabled="importing"/></span></label>
+      <label for="recommendation-budget">你的预算（元）<span>¥ <input id="recommendation-budget" v-model="budget" inputmode="decimal" maxlength="13" placeholder="例如 6000" :disabled="importing"/></span></label>
       <ElButton type="primary" native-type="submit" :loading="busy" :disabled="importing">生成{{ policy.label }}方案</ElButton>
     </form>
+    <div class="recommendation-presets" role="group" aria-label="快捷预算">
+      <ElButton v-for="[amount, label] in quickBudgets[scenario]" :key="amount" size="small" round :disabled="importing"
+        :aria-pressed="budget === String(amount)" @click="budget = String(amount)">¥{{ amount.toLocaleString('zh-CN') }} · {{ label }}</ElButton>
+    </div>
     <p v-if="error" class="recommendation-error" role="alert">{{ error }}</p>
-    <p v-if="busy" role="status">正在筛选预算内的商品并复核兼容性…</p>
+    <p v-if="busy" role="status">正在为你挑选预算内、可以搭配使用的配件…</p>
     <p v-if="result && result.status !== 'SUCCESS'" class="recommendation-feedback" role="status">{{ result.message }}</p>
     <section v-if="result?.status === 'SUCCESS'" class="recommendation-result" :aria-label="`${policy.label}推荐方案`">
       <div class="recommendation-score">
         <ScoreDisplay :label="`${policy.label}评分`" :score="Number(result.score).toFixed(2)"/>
-        <ul><li v-for="component in weightedComponents" :key="component">
-          {{ scoreLabels[component] }} {{ Number(result.scores[component]).toFixed(2) }} × {{ result.weights[component] }}%
-        </li></ul>
       </div>
       <div class="recommendation-totals"><p>参考总价<strong>¥{{ formatPrice(result.total) }}</strong></p><p>预算余额<strong>¥{{ formatPrice(result.remaining) }}</strong></p></div>
+      <section class="recommendation-reasons" aria-label="为什么推荐这套配置">
+        <h3>为什么推荐这套配置</h3>
+        <ul>
+          <li>这套{{ policy.label }}方案选用了 {{ recommendedPart('CPU')?.name }}{{ result.integratedGraphicsCpuId
+            ? '。' : `，搭配 ${recommendedPart('GPU')?.name}。` }}</li>
+          <li v-for="reason in result.reasons.slice(scoringReasonCount)" :key="reason">{{ reason }}</li>
+          <li>同档表现的兼容方案里，优先为你挑选更省预算的搭配。</li>
+        </ul>
+      </section>
       <ul class="recommendation-parts">
         <li v-for="item in result.items" :key="item.category">
           <div>
@@ -101,7 +117,17 @@ async function transfer() {
           <strong class="recommendation-part-amount">¥0.00</strong>
         </li>
       </ul>
-      <details class="recommendation-reasons" open><summary>推荐理由与检测范围</summary><ul><li v-for="reason in result.reasons" :key="reason">{{ reason }}</li><li>核心检查通过。{{ result.compatibility.unexecutedExtensions.length }} 项扩展检测未执行，BIOS、超频及实机表现未验证。</li></ul></details>
+      <details class="recommendation-reasons">
+        <summary>评分算法与检测说明</summary>
+        <ul>
+          <li v-for="reason in result.reasons.slice(0, scoringReasonCount)" :key="reason">{{ reason }}</li>
+          <li v-for="component in weightedComponents" :key="component">
+            {{ scoreLabels[component] }} {{ Number(result.scores[component]).toFixed(2) }} × {{ result.weights[component] }}%
+          </li>
+          <li>CPU 和独显采用 Blender 渲染参考分，内存和固态硬盘按容量评分。</li>
+          <li>当前已完成 9 项核心硬件兼容检测。装机前建议另行确认主板 BIOS 版本、超频设置及实机散热表现。</li>
+        </ul>
+      </details>
       <ElButton type="primary" class="recommendation-action" :disabled="importing" @click="transfer">转入 DIY 调整</ElButton>
     </section>
   </div>
@@ -114,11 +140,13 @@ async function transfer() {
 .recommendation-budget label > span { display: flex; align-items: center; gap: 10px; padding: 0 12px; height: 44px; margin-top: 8px; border: 1px solid #b7cdec; border-radius: 7px; }
 .recommendation-budget input { width: 100%; min-width: 0; border: 0; background: transparent; color: #19304f; outline: none; }
 .recommendation-budget .el-button { height: 44px; }
+.recommendation-presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.recommendation-presets .el-button { margin: 0; }
+.recommendation-presets [aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }
 .recommendation-error { color: #b52e44; line-height: 1.7; }
 .recommendation-feedback { padding: 16px; background: #f1f6ff; border-radius: 8px; line-height: 1.8; }
 .recommendation-result { margin-top: 24px; }
 .recommendation-score { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; border-radius: 12px; background: #eaf2ff; }
-.recommendation-score ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.9; }
 .recommendation-totals { display: flex; gap: 36px; padding: 4px 0; }
 .recommendation-totals p { line-height: 1.8; font-size: 13px; }.recommendation-totals strong { display: block; color: #19304f; font-size: 20px; }
 .recommendation-parts { margin: 0; padding: 0; list-style: none; border-top: 1px solid #e1eafa; }
@@ -130,6 +158,7 @@ async function transfer() {
 .recommendation-part-score { text-align: center; }
 .recommendation-part-unscored { color: #536a89; font-size: 13px; }
 .recommendation-reasons { margin-block: 20px; font-size: 13px; line-height: 1.9; }.recommendation-reasons summary { cursor: pointer; font-weight: 650; }.recommendation-reasons ul { padding-left: 20px; }
+.recommendation-reasons h3 { margin-bottom: 6px; }.recommendation-reasons ul { margin-top: 6px; }
 .recommendation-action { width: 100%; height: 44px; }
 @media (max-width: 500px) {
   .recommendation-budget { align-items: stretch; flex-direction: column; }

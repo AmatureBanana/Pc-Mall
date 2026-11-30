@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('administrator adjusts price and available stock with reasons, sees conflicts, and shoppers see current values', async ({ page }) => {
   test.setTimeout(60000)
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
   await login.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
   await login.getByRole('button', { name: '登录', exact: true }).click()

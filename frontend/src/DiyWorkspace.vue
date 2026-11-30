@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElButton, ElDialog, ElEmpty, ElMessage, ElSkeleton } from 'element-plus'
 import HardwareIcon from './HardwareIcon.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'
 import ScoreDisplay from './ScoreDisplay.vue'
+import { categoryTips, performanceTips, selectionOrder } from './beginnerGuide'
 import { formatPrice, formatParameter, imageFallback, loadProduct, loadProducts, motherboardPlatform } from './catalog'
 import { describeRestoration, hardwareCategories, hardwareDisplayOrder, hardwareLabels, isDiyAssessment,
   isManualWorkspace, seenSnapshot, type HardwareCategory, type SeenSnapshot } from './diy'
@@ -21,6 +22,7 @@ const searchInput = ref('')
 const keyword = ref('')
 const sort = ref('default')
 const candidateList = ref<HTMLDivElement | null>(null)
+const candidatePanel = ref<HTMLElement | null>(null)
 const clearOpen = ref(false)
 const transferOpen = ref(false)
 const transferring = ref(false)
@@ -147,10 +149,10 @@ watch(() => [selectedId('CPU'), quoteItem('CPU')?.product?.revision], () => { vo
 function selectionName(category: HardwareCategory) {
   if (category === 'GPU' && integratedSelected.value) {
     if (integratedGraphics.value) return '核显 · ' + integratedModel.value
-    return cpuDetails.status.value === 'ready' && quoteStatus.value === 'ready' ? '核显 · 当前不可用' : '核显 · 参数待重验'
+    return cpuDetails.status.value === 'ready' && quoteStatus.value === 'ready' ? '核显 · 当前不可用' : '核显 · 正在核对规格'
   }
   return quoteItem(category)?.product?.name
-    ?? (selectedId(category) ? '商品 #' + selectedId(category) + (quoteStatus.value === 'loading' ? ' · 正在核价' : ' · 引用已保留') : '尚未选择')
+    ?? (selectedId(category) ? quoteStatus.value === 'loading' ? '正在查看已选配件' : '已选配件详情暂不可用' : '尚未选择')
 }
 const ruleLabels: Record<string, string> = {
   C01: 'CPU 与主板插槽', C02: '内存代际与条数', C03: 'CPU 与散热器插槽',
@@ -159,16 +161,23 @@ const ruleLabels: Record<string, string> = {
   C09: '显卡长度与机箱', C10: '散热器高度与机箱',
 }
 const conflictSolutions: Record<string, string> = {
-  C01: '更换为插槽一致的 CPU 或主板，替换后重新检测。',
-  C02: '选择主板支持的内存代际，并将根数调到插槽上限以内。',
-  C03: '更换为明确支持当前 CPU 插槽的独立散热器，替换后重新检测。',
-  C04: '更换为支持当前主板板型的机箱，或选择机箱支持板型内的主板。',
-  C05: '选择规格、接口和协议同时匹配主板同一个有效安装组合的 SSD，或更换提供该组合的主板。',
-  C06: '选择主板提供可用安装接口的独显，或更换具有对应插槽的主板。',
-  C08: '选择额定功率达到最低需求的电源。最低需求按 CPU TDP、独显整卡功耗和其他配件 80 W 的合计预留 15%。',
-  C09: '更换为机箱有效限长内的显卡，或选择可容纳当前显卡的机箱。',
-  C10: '更换为机箱有效限高内的独立散热器，或选择限高足够的机箱。',
+  C01: 'CPU 和主板的接口不同。换一颗同接口的 CPU，或换一块支持这颗 CPU 的主板。',
+  C02: '换成主板支持的内存类型，并把内存根数调到可用插槽数以内。',
+  C03: '换一款扣具支持当前 CPU 插槽的散热器。',
+  C04: '换一个能装下当前板型的机箱，或选一块能装进这个机箱的主板。',
+  C05: '选一块与主板同一个插槽的尺寸、接口和协议都匹配的硬盘，或换一块支持这款硬盘的主板。',
+  C06: '选一张接口匹配的独立显卡，或换一块有对应插槽的主板。',
+  C08: '建议换一个额定功率更高的电源。最低需求已在整机估算功耗上预留 15%。',
+  C09: '换一张更短的显卡，或选一个能装下当前显卡的机箱。',
+  C10: '换一款更矮的散热器，或选一个能装下当前散热器的机箱。',
 }
+async function jumpToCategory(category: HardwareCategory) {
+  activeCategory.value = category
+  await nextTick()
+  candidatePanel.value?.focus({ preventScroll: true })
+  candidatePanel.value?.scrollIntoView({ block: 'start' })
+}
+const extensionChecks = ['主板 BIOS 版本', '内存兼容列表和超频设置', '电源线材与接头', '实机散热表现', '机箱走线和额外占位', '主板插槽或通道共享']
 const conflicts = computed(() => check.value?.checks.filter(item => item.state === 'FAIL') ?? [])
 const categoryCompatibility = ref<Partial<Record<HardwareCategory, 'conflict' | 'unknown'>>>({})
 watch(check, result => {
@@ -208,7 +217,7 @@ const suggestions = computed(() => {
     : '可以从 CPU 或主板开始，按自己的顺序选择配件。')
   if (checkTone.value === 'unknown') result.unshift('先核实标记为“未知”的参数，再确认配件搭配。')
   if (!result.length) result.push(checkStatus.value === 'ready'
-    ? check.value?.corePassed ? '当前配置已完成九项核心检测，适用项目均通过；购买前仍需重新核验价格、库存及兼容结果。' : '请补齐配件并核实未知参数后重新检测。'
+    ? check.value?.corePassed ? '这套配置已通过全部核心硬件兼容检测。' : '补齐配件并确认缺少的规格后，可以再检查一次。'
     : '请先完成兼容检测，再确认这些配件的搭配；当前配置仍可继续编辑。')
   return result.slice(0, 3)
 })
@@ -273,7 +282,7 @@ async function saveConfigurationEdit() {
   try {
     if (await replaceConfiguration(workspace.value)) {
       transferOpen.value = false
-      ElMessage.success('装机方案已整组替换')
+      ElMessage.success('购物车里的装机方案已更新')
     }
   } finally { transferring.value = false }
 }
@@ -284,8 +293,6 @@ const restoredSummary = computed(() => {
     restored: restoration.value.restored,
     changes: detail.changes,
     catalogChanged: detail.catalogChanged,
-    comparable: detail.comparable,
-    consistent: detail.comparable && detail.changes.length === 0 && !detail.catalogChanged,
   }
 })
 // The candidate list is a catalog read like the quote; a restoration must not leave it showing pre-login data.
@@ -309,7 +316,6 @@ onMounted(() => { void refresh() })
   <main class="diy-workspace page-width">
     <div class="diy-heading">
       <HardwareIcon name="monitor"/><h1>DIY 电脑装机</h1><p>自由选择八类硬件，搭建你的专属电脑配置</p>
-      <span class="workspace-badge"><HardwareIcon name="alert"/>当前为装机方案编辑页，可随时修订配置</span>
     </div>
     <p v-if="storageWarning" class="diy-warning" role="alert">{{ storageWarning }}</p>
     <section v-if="restoration.phase !== 'idle'" class="diy-restoration" :class="'restoration-' + restoration.phase"
@@ -318,31 +324,26 @@ onMounted(() => { void refresh() })
         <h2><HardwareIcon name="check"/>登录恢复</h2>
         <button v-if="restoration.phase === 'ready'" aria-label="关闭登录恢复摘要" @click="dismissRestoration">×</button>
       </div>
-      <p v-if="restoration.phase === 'running'" class="restoration-note">正在按服务端当前数据重新读取已恢复的工作区…</p>
+      <p v-if="restoration.phase === 'running'" class="restoration-note">正在为你同步刚才的配置与最新价格…</p>
       <template v-else-if="restoration.phase === 'ready' && restoredSummary">
-        <p class="restoration-note">已恢复登录前的工作区：{{ restoredSummary.restored }} 项商品引用、来源与修订 {{ workspace.revision }} 均已保留。
-          商品、价格、库存与参数均为服务端当前数据<span v-if="!restoration.resumeCart">，本次恢复不会自动加入购物车或下单</span>。</p>
+        <p class="restoration-note">已为你找回登录前的 {{ restoredSummary.restored }} 项配件，价格与库存均为最新状态。</p>
         <ul v-if="restoredSummary.changes.length" class="restoration-changes" aria-label="登录恢复发现的商品变化">
           <li v-for="change in restoredSummary.changes" :key="change.category + change.kind">{{ change.message }}</li>
         </ul>
-        <p v-if="restoredSummary.catalogChanged" class="restoration-change">服务端参数指纹与登录前所见不同，已按当前参数重新检测。</p>
-        <p v-if="restoredSummary.consistent" class="restoration-consistent">
-          <HardwareIcon name="check"/>当前数据与登录前所见一致；检测结论来自本次服务端重验。</p>
-        <p v-else-if="!restoredSummary.comparable && !restoredSummary.changes.length" class="restoration-note">
-          无法比较登录前所见数据，已直接按服务端当前数据重新核验；选择仍可继续调整。</p>
+        <p v-if="restoredSummary.catalogChanged" class="restoration-change">部分配件资料刚有更新，已为你重新完成兼容检测。</p>
         <p v-if="restoredSummary.changes.length" class="restoration-note">
-          失效或变化的商品引用均保留在工作区，可按当前状态替换或移除。</p>
+          你可以在配件列表中替换或移除受影响的配件。</p>
       </template>
       <template v-else-if="restoration.phase === 'superseded'">
-        <p class="restoration-note">恢复期间配置已变更，旧的恢复结果不再使用；当前选择与检测结果对应修订 {{ workspace.revision }}。</p>
+        <p class="restoration-note">已按你最新的修改更新配置。</p>
       </template>
       <p v-else-if="restoration.phase === 'error'" class="diy-warning" role="alert">{{ restoration.error }}
-        <button @click="restore()">重试登录后重验</button></p>
+        <button @click="restore()">重试同步配置</button></p>
     </section>
     <div class="diy-columns">
       <section class="diy-configuration-region" aria-label="当前配置">
         <section class="diy-panel diy-categories">
-          <div class="diy-panel-heading"><h2><span>①</span> 硬件分类</h2><p>选择类别浏览商品，已选配件会显示在下方</p></div>
+          <div class="diy-panel-heading"><h2>硬件分类</h2><p>{{ selectionOrder }}</p></div>
           <nav aria-label="DIY 硬件分类" class="diy-category-list">
             <div v-for="category in displayCategories" :key="category.code" class="diy-category"
               :class="{ active: activeCategory === category.code, chosen: slotSelected(category.code), invalid: quoteItem(category.code) && quoteItem(category.code)!.state !== 'VALID' }"
@@ -376,39 +377,39 @@ onMounted(() => { void refresh() })
               <small v-if="quoteItem(category.code) && quoteItem(category.code)!.state !== 'VALID'" class="slot-problem">{{ quoteItem(category.code)!.message }}</small>
             </div>
           </nav>
-          <p class="diy-category-note">按你的顺序，自由选配</p>
         </section>
 
-        <section class="diy-panel diy-configuration" aria-label="配置修订">
-          <div class="diy-panel-heading"><h2><span>③</span> 配置修订</h2><p>管理当前配置的变更、兼容性与修订建议</p></div>
+        <section class="diy-panel diy-configuration" aria-label="配置总览">
+          <div class="diy-panel-heading"><h2>配置总览</h2></div>
           <div class="diy-configuration-body">
             <div class="diy-total" aria-live="polite">
               <div><strong>当前参考总价：</strong><b v-if="quoteStatus === 'ready' && quote?.total !== null" aria-label="当前参考总价">¥{{ formatPrice(quote!.total!) }}</b><b v-else class="pending-total" aria-label="当前参考总价">{{ quoteStatus === 'loading' ? '正在核价…' : quoteStatus === 'error' ? '报价暂不可用' : '配置存在问题' }}</b></div>
             </div>
-            <p v-if="quoteStatus === 'ready' && quote?.total === null" class="diy-warning" role="alert">部分选择不可售，请替换或移除。可售项小计 ¥{{ formatPrice(quote.validSubtotal) }}，不是完整配置报价。</p>
+            <p v-if="quoteStatus === 'ready' && quote?.total === null" class="diy-warning" role="alert">部分配件暂时无法购买，请替换或移除。当前可售配件小计 ¥{{ formatPrice(quote.validSubtotal) }}。</p>
             <p v-if="quoteStatus === 'error'" class="diy-warning" role="alert">{{ quoteError }}</p>
-            <div class="diy-quote-meta"><span>已选择 {{ count }} / 8 项 · 修订 {{ workspace.revision }}</span><button :disabled="quoteStatus === 'loading' || restoration.phase === 'running'" @click="refreshQuote(); refreshCheck()">{{ quoteStatus === 'error' ? '重试参考报价' : '刷新价格与库存' }}</button></div>
+            <div class="diy-quote-meta"><span>已选 {{ count }} / 8 件配件</span><button :disabled="quoteStatus === 'loading' || restoration.phase === 'running'" @click="refreshQuote(); refreshCheck()">{{ quoteStatus === 'error' ? '重试参考报价' : '刷新价格与库存' }}</button></div>
 
             <section v-if="importedRecommendation || showPerformance" class="diy-performance" aria-label="性能评分" aria-live="polite">
               <ScoreDisplay label="性能评分" :score="performanceScore" bar/>
               <template v-if="!importedRecommendation && assessment?.scenario">
                 <p class="diy-performance-scenario">{{ performanceScenes[assessment.scenario] }}</p>
-                <p v-if="Number(assessment.score) < 100">限制分档 · {{ assessment.bottlenecks.join('、') }}</p>
+                <p>{{ performanceTips[assessment.scenario] }}</p>
+                <p v-if="assessment.bottlenecks.length">当前主要短板：{{ assessment.bottlenecks.join('、') }}（升级这些配件可改善整体表现）</p>
                 <p v-if="assessment.weightedScore != null">同档参考分 {{ Number(assessment.weightedScore).toFixed(2) }} / 100</p>
               </template>
               <template v-else-if="performanceScore === undefined">
-                <p v-if="assessment">评分待核验 · {{ assessment.missing.join('、') }}</p>
+                <p v-if="assessment">补齐这些规格后即可评分：{{ assessment.missing.join('、') }}</p>
                 <p v-else-if="count < 8">选齐配件后计算</p>
                 <p v-else-if="quoteStatus === 'loading' || checkStatus === 'loading'">正在评估…</p>
                 <p v-else-if="!check?.corePassed || quote?.total == null">评分需当前配置可售且通过兼容性检查</p>
                 <p v-else>评分暂不可用</p>
               </template>
             </section>
-            <p v-if="recommendationExpired" class="diy-warning" role="status">配置或商品数据已变化，旧推荐评分与解释已失效。请以当前报价和兼容检测为准。</p>
+            <p v-if="recommendationExpired" class="diy-warning" role="status">配件或商品信息有变动，已切换为当前配置的报价与性能评估。</p>
 
             <section class="diy-status-note" aria-label="兼容分项诊断" :aria-busy="checkStatus === 'loading'">
               <div class="revision-section-heading"><h3><HardwareIcon name="shield"/>兼容性检查</h3><span :class="'check-' + checkTone"><HardwareIcon :name="checkTone === 'pass' ? 'check' : 'alert'"/>{{ storyState }}</span></div>
-              <p v-if="checkStatus === 'loading'" class="diy-check-note">正在读取服务端当前参数…</p>
+              <p v-if="checkStatus === 'loading'" class="diy-check-note">正在检查配件能否搭配使用…</p>
               <p v-else-if="checkStatus === 'error'" class="diy-warning" role="alert">{{ checkError }}<button :disabled="restoration.phase === 'running'" @click="refreshCheck">重试兼容检测</button></p>
               <template v-else-if="check">
                 <ul v-if="conflicts.length" class="diy-conflicts" aria-label="兼容冲突">
@@ -420,30 +421,38 @@ onMounted(() => { void refresh() })
               </template>
             </section>
 
-            <section class="diy-suggestions" aria-label="配置修订建议">
-              <div class="revision-section-heading"><h3><HardwareIcon name="bulb"/>配置修订建议</h3></div>
+            <section class="diy-suggestions" aria-label="配置建议">
+              <div class="revision-section-heading"><h3><HardwareIcon name="bulb"/>配置建议</h3></div>
               <ul v-if="conflicts.length" class="conflict-advice" aria-label="冲突原因与解决建议">
                 <li v-for="item in conflicts" :key="item.rule">
                   <strong>{{ ruleLabels[item.rule] ?? '配件兼容冲突' }}</strong>
                   <p><span>原因：</span>{{ item.message }}</p>
                   <p><span>建议：</span>{{ conflictSolutions[item.rule] ?? '替换相关配件，核实参数后重新检测。' }}</p>
+                  <div class="conflict-actions"><ElButton v-for="category in item.categories" :key="category" size="small" plain
+                    @click="jumpToCategory(category)">去换{{ category === 'COOLER' ? '散热器' : category === 'GPU' ? '显卡' : labels[category] }}</ElButton></div>
                 </li>
               </ul>
               <ul v-else><li v-for="suggestion in suggestions" :key="suggestion">{{ suggestion }}</li></ul>
               <ul v-if="check?.checks.some(item => item.state === 'UNKNOWN')" aria-label="待核实参数"><li v-for="item in check.checks.filter(item => item.state === 'UNKNOWN')" :key="item.rule">{{ ruleLabels[item.rule] }}：{{ item.message }}</li></ul>
-              <details v-if="check" class="verification-note" aria-label="检测记录"><summary>检测记录</summary><p>修订 {{ check.revision }} · 规则 {{ check.ruleVersion }}<br/>参数版本 {{ check.catalogVersion.slice(0, 12) }} · {{ checkedTime }}（北京时间）</p></details>
+              <details v-if="check" class="verification-note" aria-label="检测详情">
+                <summary>检测详情</summary>
+                <p>修订 {{ check.revision }} · 规则 {{ check.ruleVersion }}<br/>参数版本 {{ check.catalogVersion.slice(0, 12) }} · {{ checkedTime }}（北京时间）</p>
+                <p>核心检测覆盖配件的常规搭配。装机前请另行确认以下项目。</p>
+                <ul><li v-for="extension in extensionChecks" :key="extension">{{ extension }}</li></ul>
+              </details>
             </section>
             <div class="diy-actions">
               <p v-if="!editing && transferError" class="auth-error" role="alert">{{ transferError }}</p>
-              <p v-if="!editing" class="diy-save-note" role="status">{{ storageWarning ? '配置尚未保存，当前页面仍可继续编辑。' : '方案保存在当前标签页，刷新后可继续编辑。' }}</p>
+              <p v-if="!editing && !storageWarning" class="diy-save-note" role="status">已自动暂存在当前页面，刷新后可继续编辑。</p>
               <div><ElButton v-if="editing" :disabled="transferring" @click="cancelEdit">取消整组编辑</ElButton><ElButton v-else :disabled="!count || transferring" aria-label="清空配置" @click="clearOpen = true"><HardwareIcon name="reset"/>重置配置</ElButton><ElButton type="primary" :disabled="!canTransfer || transferring" :loading="!editing && transferring" @click="openTransfer"><HardwareIcon name="layers"/>{{ editing ? '保存整组修改' : '转入购物车' }}</ElButton></div>
             </div>
           </div>
         </section>
       </section>
 
-      <section class="diy-panel diy-candidates" aria-label="候选商品" :aria-busy="status === 'loading'">
-        <div class="diy-panel-heading"><div class="diy-title-row"><h2><span>②</span> 候选商品（{{ activeLabel }}）</h2><span class="candidate-count">{{ status === 'ready' ? '共 ' + (candidates.length + (activeCategory === 'GPU' && integratedGraphics ? 1 : 0)) + ' 件' : '加载中' }}</span></div><p>从下方选择一款，{{ activeCategory === 'GPU' ? '支持核显或独立显卡，' : '' }}支持任意顺序选择、替换或移除</p></div>
+      <section ref="candidatePanel" tabindex="-1" class="diy-panel diy-candidates" aria-label="候选商品" :aria-busy="status === 'loading'">
+        <div class="diy-panel-heading"><div class="diy-title-row"><h2>候选商品（{{ activeLabel }}）</h2><span class="candidate-count">{{ status === 'ready' ? '共 ' + (candidates.length + (activeCategory === 'GPU' && integratedGraphics ? 1 : 0)) + ' 件' : '加载中' }}</span></div></div>
+        <details class="diy-category-tip" open><summary>{{ activeLabel }}选购贴士</summary><p>{{ categoryTips[activeCategory] }}</p></details>
         <div class="diy-filters">
           <div v-if="platforms.length" class="product-filter-options" role="group" aria-label="平台">
             <span>平台：</span>
@@ -471,10 +480,10 @@ onMounted(() => { void refresh() })
             <article v-if="!product && integratedGraphics" class="diy-product diy-integrated" :class="{ selected: integratedSelected }" aria-label="CPU 核显候选">
               <div class="diy-product-image"><div class="igpu-logo" :class="{ amd: integratedGraphics.product.brand === 'AMD' }"><strong>{{ integratedGraphics.product.brand }}</strong><small>{{ integratedGraphics.product.brand === 'AMD' ? 'Radeon' : 'UHD' }}<br/>Graphics</small></div></div>
               <div class="diy-product-copy"><h3>核显（使用 CPU 自带）</h3><p>{{ integratedGraphics.product.name }} · {{ integratedModel }}</p>
-                <div class="igpu-tags"><span>集成显卡</span><span>共享系统内存</span><span>渲染参考待核验</span></div>
+                <div class="igpu-tags"><span>集成显卡</span><span>共享系统内存</span><span>适合日常办公 / 影音</span></div>
                 <details class="igpu-specs"><summary>核显规格与支持能力 ›</summary>
                   <dl><template v-for="parameter in integratedParameters" :key="parameter.code"><dt>{{ parameter.label }}</dt><dd>{{ formatParameter(parameter) }} <a :href="parameter.sourceUrl" target="_blank" rel="noopener noreferrer">来源 ↗</a></dd></template></dl>
-                  <p>实际显示输出取决于主板接口、分辨率与刷新率。核显随 CPU 提供，功耗包含于 CPU 估算中。</p>
+                  <p>使用 CPU 自带的图形核心可以省下独立显卡的预算。请确认主板提供与显示器匹配的 HDMI 或 DP 接口，并将显示器接到主板上。</p>
                 </details>
               </div>
               <div class="diy-product-price"><strong>¥0.00</strong><small>可用（随 CPU 提供）</small></div>
@@ -507,7 +516,7 @@ onMounted(() => { void refresh() })
     <ElDialog v-model="clearOpen" title="清空当前配置？" width="420px" align-center :close-on-click-modal="false"><p>将移除本标签页的全部已选硬件。取消可继续编辑。</p><template #footer><ElButton @click="clearOpen = false">取消</ElButton><ElButton type="danger" @click="clearConfiguration">确认清空</ElButton></template></ElDialog>
     <ElDialog v-model="transferOpen" title="保存整组修改" width="min(720px, calc(100vw - 32px))" align-center
       :close-on-click-modal="false" :show-close="!transferring" :close-on-press-escape="!transferring">
-      <p class="transfer-intro">请核对配件。确认后原子替换原组；冲突或失败保留原组。</p>
+      <p class="transfer-intro">请核对修改后的配件清单，确认后将更新购物车里的这套配置。</p>
       <section class="transfer-preview" aria-label="待加入的装机方案">
         <strong>当前装机方案</strong><span> · {{ totalUnits }} 件配件</span>
         <ul><li v-for="category in transferCategories" :key="category.code">
@@ -517,7 +526,7 @@ onMounted(() => { void refresh() })
         </li></ul>
       </section>
       <dl class="transfer-total"><div><dt>参考总价</dt><dd>{{ quote?.total != null && quote.revision === workspace.revision && quoteStatus === 'ready' ? '¥' + formatPrice(quote.total) : '待核价' }}</dd></div></dl>
-      <p class="transfer-intro">加入时会重新核验价格、库存和兼容性，参考价不锁定。</p>
+      <p class="transfer-intro">加入购物车时会再次确认最新价格、库存与配件搭配。</p>
       <p v-if="workspace.origin && (recommendationExpired || restoredSummary?.changes.length || restoredSummary?.catalogChanged)"
         class="diy-warning" role="status">推荐后商品数据或配置已变化，请核对当前报价和兼容检测。</p>
       <ul v-if="workspace.origin && restoredSummary?.changes.length" class="restoration-changes" aria-label="登录后发现的商品变化">
@@ -551,18 +560,17 @@ onMounted(() => { void refresh() })
 .diy-heading > svg { width: 38px; height: 38px; color: var(--blue); flex-shrink: 0; }
 .diy-heading h1 { font-size: 27px; margin: 0; color: #080f2c; white-space: nowrap; }
 .diy-heading > p { border-left: 1px solid #dce4ef; padding-left: 18px; font-size: 14px; color: #344b72; }
-.workspace-badge { margin-left: auto; display: flex; align-items: center; gap: 7px; background: #e2ebff; border-radius: 10px; padding: 11px 14px; color: #345582; font-size: 12px; white-space: nowrap; }
-.workspace-badge svg { width: 17px; height: 17px; color: var(--blue); }
 .diy-columns { display: grid; grid-template-columns: minmax(265px, .72fr) minmax(0, 1.36fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
 /* Group the selected references and revision tools as one accessible configuration region. */
 .diy-configuration-region { display: contents; }
 .diy-panel { min-width: 0; min-height: max(680px, calc(100vh - 222px)); background: #ffffffdc; border: 1px solid #dce5f5; border-radius: 19px; overflow: hidden; }
 .diy-categories { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; }
-.diy-candidates { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; }
+.diy-candidates { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; scroll-margin-block-start: 16px; }
+/* Keep the jump destination in view when the focused panel replaces its loading rows. */
+.diy-workspace:has(.diy-candidates:focus) { overflow-anchor: none; }
 .diy-configuration { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; }
 .diy-panel-heading { padding: 15px 17px 13px; border-bottom: 1px solid #edf1f8; }
 .diy-panel-heading h2 { margin: 0; font-size: 21px; line-height: 1.5; color: #0b1025; white-space: nowrap; }
-.diy-panel-heading h2 > span { color: var(--blue); margin-right: 3px; }
 .diy-panel-heading p { margin: 6px 0 0; font-size: 12px; line-height: 1.7; color: #45567b; }
 .diy-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .candidate-count { background: #eaf0ff; padding: 3px 10px; border-radius: 20px; font-size: 12px; color: #334c78; white-space: nowrap; }
@@ -594,7 +602,11 @@ onMounted(() => { void refresh() })
 .category-controls svg { width: 14px; height: 14px; }
 .slot-problem { display: block; padding: 0 12px 8px 56px; font-size: 11px; color: #995a17; line-height: 1.6; }
 .memory-quantity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 10px 8px; color: #4b6a9b; font-size: 11px; }
-.diy-category-note { margin: auto 10px 0; padding: 18px 0 24px; font-size: 12px; color: #53658a; text-align: center; line-height: 1.8; }
+.diy-category-tip { margin: 0 16px 12px; padding: 10px 12px; border-radius: 8px; background: #edf4ff; color: #345582; line-height: 1.6; font-size: 13px; }
+.diy-category-tip summary, .verification-note summary { cursor: pointer; font-weight: 600; }
+.diy-category-tip p { margin: 6px 0 0; }
+.conflict-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.conflict-actions .el-button { margin: 0; }
 .diy-filters { padding: 17px 16px 14px; display: grid; gap: 15px; font-size: 13px; }
 .diy-search-row { display: flex; align-items: center; gap: 18px; justify-content: space-between; }
 .diy-search-row label { white-space: nowrap; font-weight: 600; font-size: 12px; }
@@ -682,21 +694,19 @@ onMounted(() => { void refresh() })
 .restoration-note { margin: 7px 0 0; line-height: 1.75; }
 .restoration-changes { margin: 7px 0 0; padding-left: 18px; color: #9c5d16; line-height: 1.8; }
 .restoration-change { margin: 7px 0 0; color: #9c5d16; line-height: 1.75; }
-.restoration-consistent { display: flex; align-items: center; gap: 6px; margin: 7px 0 0; color: #0a9e2b; line-height: 1.75; }
-.restoration-consistent svg { width: 15px; height: 15px; }
 @media (max-width: 1450px) {
   .diy-columns { grid-template-columns: minmax(240px, .73fr) minmax(0, 1.3fr) minmax(340px, 1fr); }
   .diy-category-button { padding-inline: 9px; gap: 9px; }.category-copy strong { font-size: 15px; }.category-copy small { font-size: 11px; }.selection-state { font-size: 10px; }
   .diy-product { grid-template-columns: 66px minmax(0,1fr) auto; }.diy-product-image img { width: 66px; }
   .diy-product > .el-button { grid-column: 3; grid-row: 2; justify-self: end; }.diy-product-image, .diy-product-copy { grid-row: span 2; }.diy-product-copy h3 { font-size: 15px; }
   .memory-stepper { grid-column: 3; grid-row: 2; justify-self: end; }
-  .diy-heading { gap: 12px; }.diy-heading > p { font-size: 12px; padding-left: 12px; }.workspace-badge { font-size: 10px; padding: 9px; }
+  .diy-heading { gap: 12px; }.diy-heading > p { font-size: 12px; padding-left: 12px; }
   .diy-total { padding: 12px; }.diy-total b { font-size: 28px; }.diy-panel-heading h2 { font-size: 18px; }
 }
 @media (max-width: 1100px) {
   .diy-columns { grid-template-columns: 260px minmax(0, 1fr); }.diy-configuration { grid-column: 1 / -1; grid-row: 2; min-height: 0; }.diy-panel { min-height: 650px; }
   .diy-configuration { min-height: 0; }.diy-configuration-body { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }.diy-status-note { grid-column: 2; grid-row: 1 / 5; }.diy-actions { grid-column: 1 / -1; }
-  .diy-heading > p, .workspace-badge { display: none; }.diy-heading h1 { font-size: 24px; }.diy-heading { min-height: 74px; }
+  .diy-heading > p { display: none; }.diy-heading h1 { font-size: 24px; }.diy-heading { min-height: 74px; }
 }
 @media (max-width: 700px) {
   .diy-integrated { grid-template-columns: 54px minmax(0, 1fr); align-items: start; }
@@ -710,7 +720,7 @@ onMounted(() => { void refresh() })
 
   .diy-columns { grid-template-columns: minmax(0, 1fr); }.diy-categories { grid-column: 1; grid-row: 1; min-height: 0; }.diy-candidates { grid-column: 1; grid-row: 2; min-height: 420px; }.diy-configuration { grid-column: 1; grid-row: 3; }
   .diy-category-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }.diy-category-button { min-height: 64px; gap: 8px; }.diy-category-button > svg { width: 24px; height: 24px; }.selection-state { display: none; }.compatibility-state { display: inline; }
-  .category-controls { padding-left: 10px; gap: 7px; }.category-controls .slot-price { margin-left: auto; }.diy-category-note { padding: 12px 0; font-size: 11px; }
+  .category-controls { padding-left: 10px; gap: 7px; }.category-controls .slot-price { margin-left: auto; }
   .diy-configuration-body { display: flex; }.diy-candidate-list { min-height: 220px; }.diy-total b { font-size: 30px; }
   .diy-search-row { gap: 8px; }.diy-search-row select { width: 96px; }.diy-product { padding: 11px 9px; }.diy-product-price strong { font-size: 18px; }
 }

@@ -16,19 +16,19 @@ watch(() => [props.number, signedIn.value] as const, () => {
 }, { immediate: true })
 const time = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false })
 const sections = computed(() => order.value ? [
-  { id: null, title: '成交单品', amount: null, items: order.value.items.filter(item => item.configurationId === null) },
-  ...order.value.configurations.map(group => ({ id: group.id, title: '成交配置组', amount: group.amount,
+  { id: null, title: '单品商品', amount: null, items: order.value.items.filter(item => item.configurationId === null) },
+  ...order.value.configurations.map(group => ({ id: group.id, title: '整套装机方案', amount: group.amount,
     items: sortHardwareItems(order.value!.items.filter(item => item.configurationId === group.id)) })),
 ].filter(section => section.items.length) : [])
 </script>
 
 <template>
-  <main class="order-result page-width" aria-label="订单结果">
-    <h1>订单结果</h1>
+  <main class="order-result page-width" aria-label="订单详情">
+    <h1>订单详情</h1>
     <p v-if="!signedIn">请先登录查看本人订单。<a href="#login">前往登录</a></p>
     <template v-else>
       <p v-if="error && !action" role="alert" class="auth-error">{{ error }}</p>
-      <section v-if="order && order.orderNumber === number" aria-label="成交快照">
+      <section v-if="order && order.orderNumber === number" aria-label="订单商品明细">
         <h2>{{ orderStates[order.status] }}</h2>
         <dl><dt>订单号</dt><dd>{{ order.orderNumber }}</dd><dt>创建时间</dt><dd>{{ time(order.createdAt) }}</dd>
           <dt>支付截止</dt><dd>{{ time(order.paymentDeadline) }}</dd>
@@ -41,15 +41,15 @@ const sections = computed(() => order.value ? [
             <tbody><tr v-for="item in section.items" :key="item.productId"><td>{{ item.name }}<small>{{ item.sku }}</small></td>
               <td>{{ item.model }} / {{ categoryName(item.category) }}</td><td>¥{{ formatPrice(item.price) }}</td><td>{{ item.quantity }}</td><td>¥{{ formatPrice(item.amount) }}</td></tr></tbody>
           </table>
-          <p v-if="section.amount">组成交小计：¥{{ formatPrice(section.amount) }}</p>
+          <p v-if="section.amount">整套小计：¥{{ formatPrice(section.amount) }}</p>
         </section>
-        <p>成交总额（CNY）：<strong aria-label="订单成交总额">¥{{ formatPrice(order.total) }}</strong></p>
+        <p>订单总额：<strong aria-label="订单总额">¥{{ formatPrice(order.total) }}</strong></p>
         <template v-if="order.status === 'PENDING_PAYMENT'">
-          <p>已预占本单库存。仅支付截止前可模拟支付，截止以服务端判定为准。</p>
+          <p>已为你预留本单库存，请在截止时间前完成模拟支付，超时订单将自动取消。</p>
           <ElButton type="primary" :loading="paymentBusy" :disabled="cancellationBusy" @click="action = 'pay'">模拟支付</ElButton>
           <ElButton :loading="cancellationBusy" :disabled="paymentBusy" @click="action = 'cancel'">取消订单</ElButton>
         </template>
-        <p v-if="order.status === 'CANCELLED'">订单已取消，不会恢复购物车。</p>
+        <p v-if="order.status === 'CANCELLED'">订单已取消，如需购买可重新加入购物车。</p>
       </section>
       <p v-else-if="!error" role="status">正在读取订单…</p>
       <ElButton :disabled="paymentBusy || cancellationBusy" @click="loadOrder(number)">重新读取订单</ElButton>

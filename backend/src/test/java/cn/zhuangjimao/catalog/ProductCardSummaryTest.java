@@ -31,7 +31,7 @@ class ProductCardSummaryTest {
 
     @Test void omitsUnverifiedOrMismatchedDetailsAndKeepsAnExistingSummaryWhenNoFieldsCanBeShown() throws Exception {
         assertThat(summary("PSU","850 W · ATX 3.1",field("ratedPower",850,"W"),field("formFactor","SFX","")))
-                .isEqualTo("850W · 模组待核验 · SFX");
+                .isEqualTo("850W · 线材类型待补充 · SFX");
         assertThat(summary("MEMORY","原摘要",field("generation","DDR5",""),field("dataRate",6200,"MT/s"),
                 field("timingDataRate",6000,"MT/s"),field("casLatency",30,"周期"),field("stickCount",2,"条")))
                 .isEqualTo("DDR5 · 6200 MT/s · 2 根套装");

@@ -26,7 +26,7 @@ async function registerUser(page: Page, nickname?: string) {
 
 async function signIn(page: Page, credentials: { username: string; password: string }) {
   await page.goto('/#login')
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
@@ -134,20 +134,20 @@ test('DIY transfers a whole configuration directly to the cart and shows success
   await expect(group.getByRole('listitem')).toHaveCount(8)
   await header.getByRole('link', { name: 'DIY 装机', exact: true }).click()
   await page.getByRole('button', { name: '开始手动 DIY', exact: true }).click()
-  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选择 0 / 8 项')
+  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选 0 / 8 件配件')
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pc-mall.diy.workspace.v1')!).selections)).toEqual([])
   await page.reload()
-  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选择 0 / 8 项')
+  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选 0 / 8 件配件')
   await header.getByRole('button', { name: /^购物车/ }).click()
   await group.getByRole('button', { name: '返回 DIY 编辑' }).click()
-  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选择 8 / 8 项')
+  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选 8 / 8 件配件')
   await page.getByRole('button', { name: '替换 内存', exact: true }).click()
   await expect(page.getByLabel('当前内存根数')).toHaveText('4')
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pc-mall.diy.workspace.v1')!).selections)).toEqual([])
   await header.getByRole('button', { name: /^购物车/ }).click()
   await header.getByRole('link', { name: 'DIY 装机', exact: true }).click()
   await page.getByRole('button', { name: '开始手动 DIY', exact: true }).click()
-  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选择 0 / 8 项')
+  await expect(page.getByRole('region', { name: '当前配置' })).toContainText('已选 0 / 8 件配件')
   await header.getByRole('button', { name: /^购物车/ }).click()
   await expect(group).toContainText('Intel Core i5-14600KF')
   await expect(group.getByRole('listitem').filter({ hasText: 'FURY Beast 16GB' })).toContainText('×4')
@@ -185,7 +185,7 @@ async function navigateInPage(page: Page, hash: string) {
 
 async function signInInPage(page: Page, credentials: { username: string; password: string }) {
   await navigateInPage(page, 'login')
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
@@ -374,8 +374,8 @@ test('a visitor is asked to sign in and cannot reach another owner cart', async 
   await page.goto('/#product/1')
   const detail = page.getByRole('dialog', { name: '商品详情' })
   await detail.getByRole('button', { name: '登录后加入购物车', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: '统一登录' })).toBeVisible()
-  await page.getByRole('dialog', { name: '统一登录' }).getByRole('button', { name: 'Close this dialog' }).click()
+  await expect(page.getByRole('dialog', { name: '登录装机猫' })).toBeVisible()
+  await page.getByRole('dialog', { name: '登录装机猫' }).getByRole('button', { name: 'Close this dialog' }).click()
   // There is no cart entry at all before signing in.
   await expect(page.getByRole('button', { name: /^购物车/ })).toHaveCount(0)
 
@@ -660,7 +660,7 @@ test('a CSRF rejection while retrying an uncertain add preserves its original re
   let held: Awaited<ReturnType<typeof holdNextResponse>> | undefined
   try {
     await add.click()
-    await expect(detail.getByRole('alert')).toContainText('结果暂未确认')
+    await expect(detail.getByRole('alert')).toContainText('加购状态暂未同步')
     expect((await (await page.request.get('/api/cart')).json()).data.items[0].quantity).toBe(1)
 
     held = await holdNextResponse(page, '**/api/auth/csrf')
@@ -682,7 +682,7 @@ test('a CSRF rejection while retrying an uncertain add preserves its original re
     expect(attempts).toHaveLength(3)
     expect(attempts[2]).toEqual(attempts[0])
     expect((await (await page.request.get('/api/cart')).json()).data.items[0].quantity).toBe(1)
-    expect(rejection).toContain('首次加购结果仍未确认')
+    expect(rejection).toContain('加购状态暂未同步，请再点一次「加入购物车」确认')
     // Only a click after the original operation has been confirmed is a new add.
     await add.click()
     await expect(page.getByLabel('购物车共 2 件')).toBeVisible()

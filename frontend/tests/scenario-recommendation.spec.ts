@@ -17,7 +17,7 @@ test('recommendation scores interpolate between blue, orange and red', async ({ 
     await route.fulfill({ response, json: body })
   })
   const dialog = await openScenario(page, '游戏')
-  await dialog.getByLabel('预算（CNY）').fill('20000')
+  await dialog.getByLabel('你的预算（元）').fill('20000')
   const displayed = dialog.locator('.recommendation-score .score-display strong')
   for (const [value, color] of [
     ['0', 'rgb(23, 69, 127)'],
@@ -58,12 +58,13 @@ for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
   test(`task22: ${label} recommends a real dedicated-GPU plan and keeps its score until a DIY edit`, async ({ page }) => {
     if (label === '创作') await page.setViewportSize({ width: 390, height: 844 })
     const dialog = await openScenario(page, label)
-    await dialog.getByLabel('预算（CNY）').fill('20000')
+    await dialog.getByLabel('你的预算（元）').fill('20000')
     await dialog.getByRole('button', { name: `生成${label}方案` }).click()
     const plan = dialog.getByRole('region', { name: `${label}推荐方案` })
     await expect(plan).toContainText(`${label}评分`)
+    await plan.getByText('评分算法与检测说明', { exact: true }).click()
     await expect(plan).toContainText(new RegExp(`独显 [0-9.]+ × ${gpuWeight}%`))
-    await expect(plan).toContainText('6 项扩展检测未执行')
+    await expect(plan.getByText(/已完成 9 项核心硬件兼容检测.*主板 BIOS 版本.*超频设置.*实机散热表现/)).toBeVisible()
     await expect(plan.getByRole('link')).toHaveCount(8)
     if (label === '创作') {
       await expect(plan.locator('.recommendation-part-score strong').first()).toHaveCSS('font-size', '18px')
@@ -76,7 +77,7 @@ for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
     await expect(page).toHaveURL(/#diy$/)
     const assessment = page.getByRole('region', { name: '性能评分', exact: true })
     await expect(assessment).not.toContainText(`${label}评分`)
-    await expect(page.getByRole('region', { name: '配置修订' }).locator('.diy-quote-meta + section'))
+    await expect(page.getByRole('region', { name: '配置总览' }).locator('.diy-quote-meta + section'))
       .toHaveAttribute('aria-label', '性能评分')
     await expect(assessment.locator('.score-display strong')).toHaveText(scoreText)
     await expect(assessment.locator('.score-display strong')).toHaveCSS('color', color)
@@ -100,7 +101,7 @@ for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
 for (const [scenario, label] of [['OFFICE', '办公'], ['GAMING', '游戏'], ['CREATION', '创作']] as const) {
   test(`task22: ${label} reports validation, budget and service failures without a plan`, async ({ page }) => {
     const dialog = await openScenario(page, label)
-    const budget = dialog.getByLabel('预算（CNY）')
+    const budget = dialog.getByLabel('你的预算（元）')
     const generate = dialog.getByRole('button', { name: `生成${label}方案` })
     const transfer = dialog.getByRole('button', { name: '转入 DIY 调整' })
     await budget.fill('0')
@@ -108,7 +109,7 @@ for (const [scenario, label] of [['OFFICE', '办公'], ['GAMING', '游戏'], ['C
     await expect(dialog.getByRole('alert')).toContainText('请输入')
     await budget.fill('1')
     await generate.click()
-    await expect(dialog.getByRole('status')).toContainText('价格下界')
+    await expect(dialog.getByRole('status')).toContainText('最低约需 ¥')
     await expect(transfer).toHaveCount(0)
 
     // The real API covers classification. Inject its response contract here to exercise the same UI without changing the shared database.
@@ -142,9 +143,9 @@ for (const [scenario, label] of [['OFFICE', '办公'], ['GAMING', '游戏'], ['C
       await route.fulfill({ response, json: body })
     })
     const dialog = await openScenario(page, label)
-    await dialog.getByLabel('预算（CNY）').fill('20000')
+    await dialog.getByLabel('你的预算（元）').fill('20000')
     await dialog.getByRole('button', { name: `生成${label}方案` }).click()
-    await expect(dialog.getByRole('alert')).toContainText('兼容检测未通过验证')
+    await expect(dialog.getByRole('alert')).toContainText('暂时无法确认配件能否搭配')
     await expect(dialog.getByRole('button', { name: '转入 DIY 调整' })).toHaveCount(0)
   })
 }

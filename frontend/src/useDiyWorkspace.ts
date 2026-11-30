@@ -99,7 +99,7 @@ export function useDiyWorkspace(isEditing: () => boolean) {
     if (failed || !quotation.data.value || !compatibility.data.value
       || quotation.data.value.revision !== revision || compatibility.data.value.revision !== revision) {
       restoration.value = { phase: 'error', revision, resumeCart,
-        error: '登录后重验暂不可用，配置引用仍保留；请重试刷新价格与兼容检测。' }
+        error: '暂时没能同步最新价格和兼容检测结果，请重试。' }
       return
     }
     restoration.value = { phase: 'ready', revision, resumeCart,

@@ -4,14 +4,16 @@ import { ElButton, ElDialog } from 'element-plus'
 import HardwareIcon from './HardwareIcon.vue'
 import DiyWelcomeArt from './DiyWelcomeArt.vue'
 import ScenarioRecommendation from './ScenarioRecommendation.vue'
+import { hardwareBasics, starterTips } from './beginnerGuide'
 
 const emit = defineEmits<{ 'start-diy': [] }>()
 const scenarios = [
-  { code: 'office', scenario: 'OFFICE', name: '办公推荐', description: '适合日常办公、学习和轻度应用，稳定高效，安静省心。', tags: ['稳定安静', '性价比', '日常多任务'], action: '开始推荐' },
-  { code: 'gaming', scenario: 'GAMING', name: '游戏推荐', description: '面向游戏与电竞体验，搭配适合你的处理器、显卡与散热。', tags: ['游戏体验', '独立显卡', '散热搭配'], action: '开始推荐' },
-  { code: 'creation', scenario: 'CREATION', name: '创作推荐', description: '面向视频剪辑、3D 渲染、设计创作等高负载工作。', tags: ['多核性能', '大内存', '高速存储'], action: '查看方案' },
+  { code: 'office', scenario: 'OFFICE', name: '办公推荐', description: '适合日常办公、学习和轻度应用，稳定高效，安静省心。', tags: ['稳定安静', '性价比', '日常多任务'] },
+  { code: 'gaming', scenario: 'GAMING', name: '游戏推荐', description: '面向游戏与电竞体验，搭配适合你的处理器、显卡与散热。', tags: ['游戏体验', '独立显卡', '散热搭配'] },
+  { code: 'creation', scenario: 'CREATION', name: '创作推荐', description: '面向视频剪辑、3D 渲染、设计创作等高负载工作。', tags: ['多核性能', '大内存', '高速存储'] },
 ] as const
 const selectedScenario = ref<(typeof scenarios)[number] | null>(null)
+const guideOpen = ref(false)
 function startDiy() { selectedScenario.value = null; emit('start-diy') }
 </script>
 
@@ -27,6 +29,7 @@ function startDiy() { selectedScenario.value = null; emit('start-diy') }
         <div class="welcome-hero-copy">
           <h2 id="welcome-title">你好，欢迎开始你的专属装机之旅！</h2>
           <p>你可以选择适合自己需求的推荐方案（办公、游戏、创作等），也可以手动自由配置，打造理想的电脑。</p>
+          <ElButton plain class="welcome-guide-action" @click="guideOpen = true">30 秒看懂电脑八大件</ElButton>
         </div>
         <DiyWelcomeArt kind="hero" class="welcome-hero-art"/>
       </section>
@@ -38,8 +41,8 @@ function startDiy() { selectedScenario.value = null; emit('start-diy') }
             <h2 :id="`scenario-${scenario.code}`">{{ scenario.name }}</h2>
             <p>{{ scenario.description }}</p>
             <ul class="welcome-tags" aria-label="用途特点"><li v-for="tag in scenario.tags" :key="tag">{{ tag }}</li></ul>
-            <ElButton type="primary" class="welcome-action" :aria-label="scenario.name + ' · ' + scenario.action" @click="selectedScenario = scenario">
-              {{ scenario.action }}<span aria-hidden="true">→</span>
+            <ElButton type="primary" class="welcome-action" :aria-label="scenario.name + ' · 按预算推荐'" @click="selectedScenario = scenario">
+              按预算推荐<span aria-hidden="true">→</span>
             </ElButton>
           </div>
         </article>
@@ -51,12 +54,20 @@ function startDiy() { selectedScenario.value = null; emit('start-diy') }
         <ElButton type="primary" plain class="welcome-manual-action" @click="startDiy">开始手动 DIY<span aria-hidden="true">→</span></ElButton>
       </section>
 
-      <p class="welcome-tip"><HardwareIcon name="info"/><span><strong>提示：</strong>推荐方案仅作起点，你仍可在后续步骤中调整配置。</span></p>
+      <p class="welcome-tip"><HardwareIcon name="info"/><span>生成方案后可一键转入 DIY 工作区，随时更换配件。</span></p>
     </div>
 
     <ElDialog :model-value="selectedScenario !== null" :title="selectedScenario?.name" width="680px"
       class="welcome-recommendation-dialog" @close="selectedScenario = null" destroy-on-close>
       <ScenarioRecommendation v-if="selectedScenario" :key="selectedScenario.code" :scenario="selectedScenario.scenario" @start-diy="startDiy"/>
+    </ElDialog>
+    <ElDialog v-model="guideOpen" title="30 秒看懂电脑八大件" class="welcome-recommendation-dialog">
+      <dl class="welcome-guide-list">
+        <template v-for="[name, description] in hardwareBasics" :key="name"><dt>{{ name }}</dt><dd>{{ description }}</dd></template>
+      </dl>
+      <h3>选配前先记住这三点</h3>
+      <ul class="welcome-guide-tips"><li v-for="tip in starterTips" :key="tip">{{ tip }}</li></ul>
+      <template #footer><ElButton type="primary" @click="guideOpen = false">关闭入门指南</ElButton></template>
     </ElDialog>
   </main>
 </template>
@@ -71,6 +82,10 @@ function startDiy() { selectedScenario.value = null; emit('start-diy') }
 .welcome-hero { min-height: 200px; border-radius: 20px; background: linear-gradient(110deg, #eaf2ff 0%, #e5efff 52%, #cfe0ff 100%); position: relative; overflow: hidden; display: flex; align-items: center; padding: 34px 60px; isolation: isolate; }
 .welcome-hero::after { content: ''; position: absolute; inset: auto -5% -150px 28%; height: 200px; border-radius: 50%; background: #ffffff45; transform: rotate(-10deg); z-index: -1; }
 .welcome-hero-copy { position: relative; z-index: 1; max-width: calc(100% - 260px); }
+.welcome-guide-action { margin-top: 14px; }
+.welcome-guide-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 14px; margin: 0; line-height: 1.6; }
+.welcome-guide-list dt { font-weight: 700; }.welcome-guide-list dd { margin: 0; }
+.welcome-guide-tips { padding-inline-start: 20px; line-height: 1.7; }.welcome-guide-tips li + li { margin-top: 6px; }
 .welcome-hero h2 { font-size: clamp(26px, 2.35vw, 36px); font-weight: 800; line-height: 1.45; margin: 0 0 12px; letter-spacing: .3px; color: #0b1730; }
 .welcome-hero p { margin: 0; font-size: 18px; line-height: 1.9; color: #3d5173; }
 .welcome-hero-art { position: absolute; width: 350px; height: 230px; right: 35px; bottom: -5px; }

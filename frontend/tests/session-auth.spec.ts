@@ -21,7 +21,7 @@ test('visitor registers, separately logs in, sees forbidden administration and l
   await registration.getByLabel('密码', { exact: true }).fill('BrowserPassword123!')
   await registration.getByLabel('确认密码').fill('BrowserPassword123!')
   await registration.getByRole('button', { name: '创建账户' }).click()
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await expect(login).toBeVisible()
   await expect(login.getByRole('status')).toContainText('注册成功，请登录')
   await expect(page.getByRole('button', { name: '退出登录' })).toHaveCount(0)
@@ -68,7 +68,7 @@ test('administrator uses the unified login and can navigate every administration
   const password = process.env.BROWSER_ADMIN_PASSWORD
   if (!username || !password) throw new Error('Use scripts/test.ps1 to start an isolated server with ephemeral administrator credentials.')
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(username)
   await login.getByLabel('密码', { exact: true }).fill(password)
   await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -93,7 +93,7 @@ test('administrator uses the unified login and can navigate every administration
 
 test('login errors remain actionable and a lost session clearly requires signing in', async ({ page }) => {
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill('absent_test_user')
   await login.getByLabel('密码', { exact: true }).fill('WrongPassword123!')
   await login.getByRole('button', { name: '登录', exact: true }).click()

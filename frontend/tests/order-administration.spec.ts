@@ -16,7 +16,7 @@ test('administrator filters buyer orders, reads snapshots and confirms controlle
     expect((await write(owner, '/api/auth/login', { username, password })).status()).toBe(200)
     expect((await owner.get('/api/admin/orders')).status()).toBe(403)
     await page.goto('/#login')
-    const login = page.getByRole('dialog', { name: '统一登录' })
+    const login = page.getByRole('dialog', { name: '登录装机猫' })
     await login.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
     await login.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
     await login.getByRole('button', { name: '登录', exact: true }).click()

@@ -23,7 +23,7 @@ test('DIY scene assessment starts when a recommended configuration is manually c
   await memory.click()
   await page.getByRole('button', { name: '增加内存数量' }).click()
   await expect(performance).toContainText('90.00 / 100')
-  await expect(page.getByRole('region', { name: '配置修订' }).locator('.diy-quote-meta + section'))
+  await expect(page.getByRole('region', { name: '配置总览' }).locator('.diy-quote-meta + section'))
     .toHaveAttribute('aria-label', '性能评分')
   await expect(performance.getByRole('meter')).toHaveAttribute('aria-valuenow', '90')
   await expect(performance.locator('.score-display strong')).toHaveCSS('font-size', '32px')
@@ -32,7 +32,7 @@ test('DIY scene assessment starts when a recommended configuration is manually c
   await page.getByRole('button', { name: '减少内存数量' }).click()
   await expect(performance).toContainText('70.00 / 100')
   await expect(performance.locator('.score-display strong')).toHaveCSS('color', 'rgb(255, 128, 0)')
-  await expect(performance).toContainText('限制分档 · 内存容量')
+  await expect(performance).toContainText('当前主要短板：内存容量')
   await page.reload()
   await expect(performance).toContainText('推荐游戏、办公')
 
@@ -44,7 +44,7 @@ test('DIY scene assessment starts when a recommended configuration is manually c
     await route.fulfill({ response, json: body })
   })
   await page.reload()
-  await expect(performance).toContainText('评分待核验 · CPU 单核')
+  await expect(performance).toContainText('补齐这些规格后即可评分：CPU 单核')
   await expect(performance).not.toContainText('/ 100')
   await page.unroute(quote)
 
@@ -68,7 +68,7 @@ test('editing a configuration automatically saves only this tab references and s
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
   const configuration = page.getByRole('region', { name: '当前配置' })
   await expect(configuration.getByRole('button', { name: '转入购物车', exact: true })).toBeDisabled()
-  await expect(configuration.getByRole('status')).toContainText('保存在当前标签页')
+  await expect(configuration.getByRole('status')).toContainText('已自动暂存在当前页面')
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pc-mall.diy.workspace.v1')!)))
     .toEqual({ version: 1, revision: 1, selections: [{ category: 'CPU', productId: 1, source: 'DIY' }] })
   await page.reload()
@@ -131,11 +131,11 @@ test('an automatic save failure keeps editing available and never claims a succe
   await page.goto('/#diy')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
   const configuration = page.getByRole('region', { name: '当前配置' })
-  await expect(configuration.getByRole('status')).toContainText('配置尚未保存')
-  await expect(configuration.getByRole('status')).not.toContainText('已保存到当前标签页')
+  await expect(page.getByRole('alert')).toContainText('当前浏览器暂时无法自动保存配置')
+  await expect(configuration.getByText('已自动暂存在当前页面，刷新后可继续编辑。')).toHaveCount(0)
   await expect(configuration.getByRole('link', { name: 'Intel Core i5-14600KF', exact: true })).toBeVisible()
   await configuration.getByRole('button', { name: '移除 CPU', exact: true }).click()
-  await expect(configuration).toContainText('已选择 0 / 8 项')
+  await expect(configuration).toContainText('已选 0 / 8 件配件')
 })
 
 test('F02 workspace: arbitrary order, replacement, removal, cancelled clear and tab refresh', async ({ page }) => {
@@ -170,7 +170,7 @@ test('F02 workspace: arbitrary order, replacement, removal, cancelled clear and 
   await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥0.00')
   await expect(page.getByLabel('候选商品排序')).toHaveValue('default')
   await page.reload()
-  await expect(configuration).toContainText('已选择 0 / 8 项')
+  await expect(configuration).toContainText('已选 0 / 8 件配件')
 })
 
 test('quotation failure retains references through reload and retry, without showing an old total', async ({ page }) => {
@@ -183,7 +183,7 @@ test('quotation failure retains references through reload and retry, without sho
   await expect(configuration.getByRole('alert')).toContainText('已保留当前选择')
   await expect(configuration.getByLabel('当前参考总价')).toHaveText('报价暂不可用')
   await page.reload()
-  await expect(configuration).toContainText('已选择 1 / 8 项')
+  await expect(configuration).toContainText('已选 1 / 8 件配件')
   await expect(configuration.getByRole('alert')).toContainText('已保留当前选择')
   await page.unroute('**/api/diy/quote?*')
   await configuration.getByRole('button', { name: '重试参考报价' }).click()
@@ -214,7 +214,8 @@ test('a late quotation cannot overwrite a replacement configuration', async ({ p
   release()
   await page.unrouteAll({ behavior: 'wait' })
   await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥2,399.00')
-  await expect(configuration).toContainText('修订 2')
+  await configuration.getByText('检测详情', { exact: true }).click()
+  await expect(configuration.getByLabel('检测详情').getByText(/修订 2 · 规则/)).toBeVisible()
   await expect(configuration).not.toContainText('Intel Core i5-14600KF')
 })
 
@@ -237,7 +238,7 @@ test('all eight sales units remain editable with complete core compatibility and
       await page.screenshot({ path: '../docs/evidence/task-11-workspace.png', fullPage: true, animations: 'disabled' })
     }
   }
-  await expect(configuration).toContainText('已选择 8 / 8 项')
+  await expect(configuration).toContainText('已选 8 / 8 件配件')
   await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥10,102.50')
   await expect(page.getByRole('region', { name: '兼容分项诊断' })).toContainText('核心检测通过')
   await expect(configuration).not.toContainText('核心通过不代表可售、有库存或全面兼容')
@@ -246,7 +247,7 @@ test('all eight sales units remain editable with complete core compatibility and
   await expect(detail.getByRole('row', { name: /实际内存条数/ })).toContainText('1 条')
   await detail.getByRole('button', { name: '关闭详情' }).click()
   await expect(page).toHaveURL(/#diy$/)
-  await expect(configuration).toContainText('已选择 8 / 8 项')
+  await expect(configuration).toContainText('已选 8 / 8 件配件')
 })
 
 test('off-sale and out-of-stock quotation feedback retains the selected SKU and excludes its amount', async ({ page, request }) => {
@@ -264,7 +265,7 @@ test('off-sale and out-of-stock quotation feedback retains the selected SKU and 
     await configuration.getByRole('button', { name: '刷新价格与库存' }).click()
     await expect(configuration).toContainText(message!)
     await expect(configuration.getByLabel('当前参考总价')).toHaveText('配置存在问题')
-    await expect(configuration).toContainText('不是完整配置报价')
+    await expect(configuration).toContainText('当前可售配件小计')
     await expect(configuration).toContainText('Intel Core i5-14600KF')
     await page.unroute('**/api/diy/quote?*')
   }
@@ -272,7 +273,7 @@ test('off-sale and out-of-stock quotation feedback retains the selected SKU and 
 
 test('an authenticated account can enter the same public workspace', async ({ page }) => {
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
   await login.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
   await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -315,11 +316,11 @@ test('returning to a category shows the current selection first, including discr
 test('damaged tab storage is reported without deleting it and a new edit can recover', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('pc-mall.diy.workspace.v1', '{broken'))
   await page.goto('/#diy')
-  await expect(page.getByRole('alert')).toContainText('原存储未删除')
+  await expect(page.getByRole('alert')).toContainText('暂时找不到上次的配置')
   expect(await page.evaluate(() => sessionStorage.getItem('pc-mall.diy.workspace.v1'))).toBe('{broken')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
   await expect(page.getByRole('region', { name: '当前配置' }).getByLabel('当前参考总价')).toHaveText('¥1,499.00')
-  await expect(page.getByText('原存储未删除', { exact: false })).toHaveCount(0)
+  await expect(page.getByText('暂时找不到上次的配置', { exact: false })).toHaveCount(0)
 })
 
 test('unavailable session storage does not prevent editing or clear the in-memory configuration', async ({ page }) => {
@@ -328,6 +329,6 @@ test('unavailable session storage does not prevent editing or clear the in-memor
   })
   await page.goto('/#diy')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('当前选择仍可编辑')
+  await expect(page.getByRole('alert')).toContainText('当前浏览器暂时无法自动保存配置')
   await expect(page.getByRole('region', { name: '当前配置' }).getByLabel('当前参考总价')).toHaveText('¥1,499.00')
 })

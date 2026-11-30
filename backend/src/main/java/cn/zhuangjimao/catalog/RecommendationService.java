@@ -80,21 +80,22 @@ class RecommendationService {
         }
 
         if (!lowestStockedPrices.keySet().containsAll(required))
-            return failure("NO_AVAILABLE_PRODUCT", "当前有必需类别无在售库存，请稍后重试。", scenario, budget);
+            return failure("NO_AVAILABLE_PRODUCT", "有配件暂时缺货，还凑不齐整套方案，请稍后再试。", scenario, budget);
         if (required.stream().anyMatch(category -> pools.get(category).isEmpty()))
             return insufficientData(scenario, budget);
 
         if (!scenario.requiresGpu()) {
             if (!lowestStockedPrices.containsKey(GPU) && pools.get(CPU).stream().noneMatch(RecommendationSearch.Candidate::integrated)) {
                 if (unknownOfficeGraphics) return insufficientData(scenario, budget);
-                return failure("NO_AVAILABLE_PRODUCT", "当前配置候选无可用核显，独显缺货，请稍后重试。", scenario, budget);
+                return failure("NO_AVAILABLE_PRODUCT", "暂时找不到可搭配的核显或独立显卡，请稍后再试。", scenario, budget);
             }
             pools.get(GPU).add(new RecommendationSearch.Candidate(
                     GPU, 0, 1, BigDecimal.ZERO, BigDecimal.ZERO, null, false, BigDecimal.ZERO));
         }
         var priceLowerBound = required.stream().map(lowestStockedPrices::get).reduce(BigDecimal.ZERO, BigDecimal::add);
         if (priceLowerBound.compareTo(budget) > 0)
-            return failure("BUDGET_INSUFFICIENT", "当前预算低于必需配件的价格下界，请提高预算。", scenario, budget);
+            return failure("BUDGET_INSUFFICIENT", "当前预算还不够配齐这套%s方案，当前在售配件最低约需 ¥%s，建议适当提高预算再试。"
+                    .formatted(scenario.label, priceLowerBound.toPlainString()), scenario, budget);
 
         var checks = new HashMap<RecommendationSearch.Plan, CompatibilityResult>();
         for (var plan : RecommendationSearch.search(pools, budget)) {
@@ -112,13 +113,19 @@ class RecommendationService {
             return revalidation(scenario, budget);
         var scores = new Scores(plan.parts().get(CPU).score(), scenario.requiresGpu() ? plan.parts().get(GPU).score() : null,
                 plan.parts().get(MEMORY).score(), plan.parts().get(SSD).score());
+        var memoryCapacity = sourcedNumber(plan.parts().get(MEMORY).parameters(), MEMORY, "totalCapacity", "GB")
+                .multiply(BigDecimal.valueOf(plan.memoryQuantity()));
+        var storageCapacity = sourcedSsdCapacity(plan.parts().get(SSD).parameters());
         return new Result("SUCCESS", "已找到预算内的" + scenario.label + "方案。", scenario, scenario.version,
                 budget, quote.total(), budget.subtract(quote.total()), plan.utility(), scores, scenario.weights(), quote.items(),
                 plan.integratedGraphicsCpuId(), plan.memoryQuantity(), checks.get(plan), List.of(
                 scenario.minimumExplanation(), scenario.weightExplanation(),
-                "在本次有效候选最高分相差 1 分以内优先低价，同价按固定商品 ID 排序。",
-                "CPU 和独显参考分采用固定 Blender 渲染基准；容量分用于预算推荐，分数不代表游戏 FPS 或整机实测性能。",
-                "方案只反映当前报价与库存，不锁价、不预占；转入 DIY 后重新检测，修改后旧推荐解释失效。"));
+                "在接近最高分（相差 1 分以内）的兼容方案中，优先选择更省预算的一套。",
+                plan.integratedGraphicsCpuId() != null
+                        ? "日常办公使用 CPU 自带的核显，可以省下独立显卡的预算。"
+                        : "这套方案搭配了独立显卡，可分担图形处理任务。",
+                "配有 %s GB 内存，方便同时运行多个程序。%s GB 固态硬盘用来存放系统、应用和文件。"
+                        .formatted(memoryCapacity.stripTrailingZeros().toPlainString(), storageCapacity.stripTrailingZeros().toPlainString())));
     }
 
     private BigDecimal scenarioValue(RecommendationScenario scenario, Product product, HardwareCategory category,
@@ -138,21 +145,24 @@ class RecommendationService {
                                          Map<HardwareCategory, List<RecommendationSearch.Candidate>> pools, boolean missingData) {
         return switch (RecommendationSearch.inspectFailure(pools, budget)) {
             case ABOVE_BUDGET -> missingData ? insufficientData(scenario, budget)
-                    : failure("BUDGET_INSUFFICIENT", "已核验的兼容方案均超出当前预算，请提高预算。", scenario, budget);
+                    : failure("BUDGET_INSUFFICIENT", "当前预算内暂时凑不出兼容的%s配置，建议适当提高预算再试。"
+                            .formatted(scenario.label), scenario, budget);
             case INCOMPATIBLE -> missingData ? insufficientData(scenario, budget)
-                    : failure("NO_COMPATIBLE_COMBINATION", "当前达到用途门槛的候选范围内无兼容组合。", scenario, budget);
+                    : failure("NO_COMPATIBLE_COMBINATION", "当前在售配件暂时凑不出适合%s的兼容组合，请稍后再试。"
+                            .formatted(scenario.label), scenario, budget);
             case UNVERIFIED -> insufficientData(scenario, budget);
             case WITHIN_BUDGET, NOT_SEARCHED -> failure("NO_RESULT_FOUND",
-                    "当前搜索未找到预算内的完整" + scenario.label + "方案，可调整预算后重试。", scenario, budget);
+                    "暂时没找到预算内的完整" + scenario.label + "方案，可以调整预算再试。", scenario, budget);
         };
     }
 
     private static Result insufficientData(RecommendationScenario scenario, BigDecimal budget) {
-        return failure("INSUFFICIENT_DATA", "当前商品缺少已核验的评分或参数，或可核验的商品未达到" + scenario.label + "门槛。", scenario, budget);
+        return failure("INSUFFICIENT_DATA", "当前在售配件暂不足以组成满足%s要求的方案，建议稍后重试或调整预算。"
+                .formatted(scenario.label), scenario, budget);
     }
 
     private static Result revalidation(RecommendationScenario scenario, BigDecimal budget) {
-        return failure("REVALIDATION_REQUIRED", "商品状态或兼容检查结果已变化，请重新推荐。", scenario, budget);
+        return failure("REVALIDATION_REQUIRED", "部分配件刚有变动，请重新生成一套方案。", scenario, budget);
     }
 
     static Result failure(String status, String message, RecommendationScenario scenario, BigDecimal budget) {

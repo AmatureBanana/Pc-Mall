@@ -176,7 +176,7 @@ function passwordChanged() {
   clearSecrets()
   sessionError.value = ''
   navigate('login')
-  notice.value = '密码修改成功，旧会话已失效，请重新登录。'
+  notice.value = '密码已修改，请使用新密码重新登录。'
 }
 watch(route, (next, previous) => {
   menuOpen.value = false
@@ -216,14 +216,14 @@ onUnmounted(() => { window.removeEventListener('hashchange', syncRoute); window.
     </div>
   </Teleport>
 
-  <ElDialog :model-value="authOpen" :title="route === 'register' ? '注册账户' : '统一登录'" width="440px" class="auth-dialog" :close-on-click-modal="false" @close="authOpen && closeAuth()">
+  <ElDialog :model-value="authOpen" :title="route === 'register' ? '注册账户' : '登录装机猫'" width="440px" class="auth-dialog" :close-on-click-modal="false" @close="authOpen && closeAuth()">
     <p v-if="route === 'register'" class="auth-intro">创建普通账户，开始你的装机之旅。</p>
     <p v-if="notice" role="status" class="auth-success">{{ notice }}</p>
     <p v-if="error" role="alert" class="auth-error">{{ error }}</p>
     <form class="auth-form" @submit.prevent="submit">
       <label>用户名<input v-model="username" aria-label="用户名" aria-describedby="username-help" name="username" autocomplete="username" required pattern="[A-Za-z0-9_]{4,20}" maxlength="20" :disabled="busy"/><small id="username-help">4～20 位英文字母、数字或下划线，不区分大小写</small></label>
       <label v-if="route === 'register'">昵称（选填）<input v-model="nickname" name="nickname" autocomplete="nickname" :disabled="busy"/></label>
-      <label>密码<input v-model="password" aria-label="密码" aria-describedby="password-help" type="password" name="password" :autocomplete="route === 'register' ? 'new-password' : 'current-password'" required :disabled="busy"/><small id="password-help">8～64 个字符，UTF-8 编码不超过 72 字节</small></label>
+      <label>密码<input v-model="password" aria-label="密码" aria-describedby="password-help" type="password" name="password" :autocomplete="route === 'register' ? 'new-password' : 'current-password'" required :disabled="busy"/><small id="password-help">8～64 个字符，可使用中英文、数字和符号。</small></label>
       <label v-if="route === 'register'">确认密码<input v-model="confirmPassword" type="password" name="confirmPassword" autocomplete="new-password" required :disabled="busy"/></label>
       <ElButton type="primary" native-type="submit" :loading="busy">{{ route === 'register' ? '创建账户' : '登录' }}</ElButton>
     </form>

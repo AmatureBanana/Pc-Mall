@@ -34,7 +34,7 @@ class RecommendationController {
             if (budget.signum() <= 0) throw new IllegalArgumentException();
         } catch (Exception invalid) {
             return response(400, RecommendationService.failure("INVALID_INPUT",
-                    "请选择办公、游戏或创作用途，并输入大于 0、最多两位小数的 CNY 预算。", scenario, null));
+                    "请选择装机用途，并输入大于 0 的预算金额（最多两位小数）。", scenario, null));
         }
         try { return response(200, recommendations.recommend(scenario, budget)); }
         catch (Exception exception) {

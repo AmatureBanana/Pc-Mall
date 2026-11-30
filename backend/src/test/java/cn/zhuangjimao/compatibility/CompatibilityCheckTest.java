@@ -315,7 +315,7 @@ class CompatibilityCheckTest {
 
             JsonNode c01 = rule(data, "C01");
             assertThat(c01.path("state").asText()).isEqualTo("UNKNOWN");
-            assertThat(c01.path("message").asText()).contains("已核验");
+            assertThat(c01.path("message").asText()).contains("暂缺规格参数");
             // The stored value is still reported honestly; it simply cannot decide a PASS.
             assertThat(c01.path("details").toString()).contains("LGA1700");
             // An unrelated rule with complete provenance still reports its own result.

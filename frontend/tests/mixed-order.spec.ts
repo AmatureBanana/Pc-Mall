@@ -36,7 +36,7 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
     const password = 'OrderPassword123!'
     expect((await write(page.request, '/api/auth/register', { username, password, confirmPassword: password })).status()).toBe(201)
     await page.goto('/#login')
-    const login = page.getByRole('dialog', { name: '统一登录' })
+    const login = page.getByRole('dialog', { name: '登录装机猫' })
     await login.getByLabel('用户名', { exact: true }).fill(username)
     await login.getByLabel('密码', { exact: true }).fill(password)
     await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -65,9 +65,9 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
     expect(retained.configurations).toHaveLength(2)
     expect((await (await admin.get(`/api/admin/products/${psu}`)).json()).data.reservedStock).toBe(0)
     expect((await write(admin, `/api/admin/products/${psu}/stock`, { delta: 1, reason: '恢复混合成交库存' })).status()).toBe(200)
-    await quote.getByRole('button', { name: '确认并重新核验报价' }).click()
-    await quote.getByRole('button', { name: '确认并重新核验报价' }).click()
-    await expect(quote).toContainText('当前报价已确认')
+    await quote.getByRole('button', { name: '确认并更新报价' }).click()
+    await quote.getByRole('button', { name: '确认并更新报价' }).click()
+    await expect(quote).toContainText('所选商品的价格、库存与配件搭配已确认')
     const forged = await write(page.request, '/api/orders', { revision: original.revision, itemIds: [],
       configurationIds: [original.configurations[0].id], quoteToken: '0'.repeat(64), requestKey: `split-${fixture}`,
       configurationItems: [selections[0]] })
@@ -76,7 +76,7 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
     await page.route('**/api/orders', route => route.fulfill({ status: 503, contentType: 'application/json',
       body: JSON.stringify({ code: 'CART_UNAVAILABLE', message: '数据库暂不可用' }) }))
     await quote.getByRole('button', { name: '创建订单', exact: true }).click()
-    await expect(quote).toContainText('下单结果暂未确认')
+    await expect(quote).toContainText('下单结果暂未同步')
     expect((await (await page.request.get('/api/cart')).json()).data.configurations).toHaveLength(2)
     await page.unroute('**/api/orders')
     // Commit once but return a malformed grouped response. Never display it as a partial success.
@@ -90,14 +90,14 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
       await route.fulfill({ response, json: body })
     })
     await quote.getByRole('button', { name: '重试确认上次下单', exact: true }).click()
-    await expect(quote).toContainText('下单结果暂未确认')
+    await expect(quote).toContainText('下单结果暂未同步')
     await page.unroute('**/api/orders')
     await quote.getByRole('button', { name: '重试确认上次下单', exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`#order/${committed!.orderNumber}$`))
-    const result = page.getByRole('main', { name: '订单结果' })
-    await expect(result.getByLabel('订单成交总额')).toHaveText('¥79,955.50')
-    await expect(result.getByRole('region', { name: '成交单品', exact: true }).locator('tbody tr')).toHaveCount(1)
-    const groups = result.getByRole('region', { name: '成交配置组', exact: true })
+    const result = page.getByRole('main', { name: '订单详情' })
+    await expect(result.getByLabel('订单总额')).toHaveText('¥79,955.50')
+    await expect(result.getByRole('region', { name: '单品商品', exact: true }).locator('tbody tr')).toHaveCount(1)
+    const groups = result.getByRole('region', { name: '整套装机方案', exact: true })
     await expect(groups).toHaveCount(2)
     for (let index = 0; index < 2; index++) await expect(groups.nth(index).locator('tbody tr')).toHaveCount(8)
     const stock = (await (await admin.get(`/api/admin/products/${psu}`)).json()).data
@@ -112,7 +112,7 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
     const updated = (await (await admin.get(`/api/admin/products/${psu}`)).json()).data.product
     expect((await write(admin, `/api/admin/products/${psu}/status`, { revision: updated.revision, status: 'OFF_SALE' })).status()).toBe(200)
     await page.reload()
-    await expect(result.getByLabel('订单成交总额')).toHaveText('¥79,955.50')
+    await expect(result.getByLabel('订单总额')).toHaveText('¥79,955.50')
     expect((await (await page.request.get(`/api/orders/${committed!.orderNumber}`)).json()).data).toEqual(snapshot)
     await page.screenshot({ path: 'test-results/task17-mixed-order.png', fullPage: true, animations: 'disabled' })
 
@@ -124,7 +124,7 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
     const ordersPage = await browser.newPage({ baseURL, viewport: page.viewportSize() })
     try {
       await ordersPage.goto('/#login')
-      const adminLogin = ordersPage.getByRole('dialog', { name: '统一登录' })
+      const adminLogin = ordersPage.getByRole('dialog', { name: '登录装机猫' })
       await adminLogin.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
       await adminLogin.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
       await adminLogin.getByRole('button', { name: '登录', exact: true }).click()
@@ -144,7 +144,7 @@ test('mixed checkout rejects aggregate shortage and retains grouped snapshots th
 
     await page.reload()
     await expect(result).toContainText('已完成')
-    await expect(result.getByLabel('订单成交总额')).toHaveText('¥79,955.50')
+    await expect(result.getByLabel('订单总额')).toHaveText('¥79,955.50')
     const completed = (await (await page.request.get(`/api/orders/${committed!.orderNumber}`)).json()).data
     expect(completed.status).toBe('COMPLETED')
     expect(completed.items).toEqual(snapshot.items)

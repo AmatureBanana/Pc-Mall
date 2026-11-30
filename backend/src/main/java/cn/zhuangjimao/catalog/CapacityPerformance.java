@@ -54,7 +54,7 @@ final class CapacityPerformance {
         var trp = cycles(fields,"trp");
         if (capacity == null || !sourced(generation) || !generation.path("value").isTextual()
                 || rate == null || timingRate == null || cl == null || trcd == null || trp == null) {
-            return unavailable("MISSING","待核验内存容量、DDR代际、标称速率或 CL、tRCD、tRP 时序及其来源。");
+            return unavailable("MISSING","内存容量、类型、频率或时序资料正在补充。");
         }
         if (rate.path("value").decimalValue().compareTo(timingRate.path("value").decimalValue()) != 0) {
             return unavailable("INVALID","时序对应的速率与标称速率不同，请核验同一档位的参数。");
@@ -62,7 +62,7 @@ final class CapacityPerformance {
         var result = PerformanceScores.memory(capacity.path("value").decimalValue(),generation.path("value").asText(),
                 rate.path("value").decimalValue(),cl.path("value").intValue(),trcd.path("value").intValue(),trp.path("value").intValue());
         if (result == null) return unavailable("INVALID","当前评分版本不支持此内存容量或DDR代际。");
-        return valid(result, "按商品标称内存容量优先，同容量比较标称速率和时序。标称档位的评分不代表整机实测速率。",
+        return valid(result, "按内存容量分档，同容量下结合频率与时序给出参考分，方便比较同类商品。",
                 rate,capacity,generation,timingRate,cl,trcd,trp);
     }
 
@@ -72,7 +72,7 @@ final class CapacityPerformance {
         var read = number(fields,"sequentialRead","MB/s");
         var write = number(fields,"sequentialWrite","MB/s");
         if (capacity == null || !positiveNumber(original) || read == null || write == null) {
-            return unavailable("MISSING","待核验SSD容量、原始容量单位或顺序读写速度及其来源。");
+            return unavailable("MISSING","硬盘容量或顺序读写速度资料正在补充。");
         }
         var gb = capacity.path("value").decimalValue();
         try {
@@ -84,7 +84,7 @@ final class CapacityPerformance {
         }
         var result = PerformanceScores.ssd(gb,read.path("value").decimalValue(),write.path("value").decimalValue());
         if (result == null) return unavailable("INVALID","当前评分版本不支持此SSD容量。");
-        return valid(result,"按十进制标称容量优先，同容量比较厂商标称顺序读写。随机读写和持续写入未计入。",
+        return valid(result,"按硬盘容量分档，同容量下结合顺序读写速度给出参考分，方便比较同类商品。",
                 read,capacity,original,write);
     }
 

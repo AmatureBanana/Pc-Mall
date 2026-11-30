@@ -33,7 +33,6 @@ const minInput = ref('')
 const maxInput = ref('')
 const priceRange = ref({ min: 0, max: Infinity })
 const filterError = ref('')
-const showDataNote = ref(false)
 const detailId = ref<string | null>(null)
 const orderNumber = ref<string | null>(null)
 const ordersOpen = ref(window.location.hash === '#orders')
@@ -176,18 +175,26 @@ onUnmounted(() => window.removeEventListener('hashchange', syncDetail))
           </div>
         </div>
         <div class="catalog-toolbar">
-          <p aria-live="polite">{{ status === 'loading' ? '正在加载商品…' : status === 'error' ? '商品暂时无法加载' : `共 ${visibleProducts.length} 件商品` }}<span v-if="status === 'ready'" class="demo-label">演示商品</span></p>
+          <p aria-live="polite">{{ status === 'loading' ? '正在加载商品…' : status === 'error' ? '商品暂时无法加载' : `共 ${visibleProducts.length} 件商品` }}</p>
           <label class="sort"><span class="sr-only">商品排序</span><select v-model="sort" aria-label="商品排序"><option value="default">综合排序</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option></select></label>
         </div>
         <div v-if="status === 'loading'" class="product-grid skeleton-grid" aria-label="正在加载商品"><div v-for="n in 8" :key="n" class="product-card skeleton-card"><ElSkeleton animated :rows="4"/></div></div>
         <div v-else-if="status === 'error'" class="state-panel error-panel" role="alert"><div class="state-icon"><HardwareIcon name="alert"/></div><h1>商品加载失败</h1><p>{{ error }}</p><ElButton type="primary" @click="refresh">重新加载</ElButton></div>
         <div v-else-if="visibleProducts.length === 0" class="state-panel"><ElEmpty description="没有找到符合条件的商品"><ElButton type="primary" @click="resetFilters">清除筛选</ElButton></ElEmpty></div>
-        <div v-else class="product-grid"><article v-for="product in visibleProducts" :key="product.id" class="product-card"><div class="product-image"><a :data-motherboard-platform="motherboardPlatform(product)" :href="`#product/${product.id}`" tabindex="-1" aria-hidden="true"><img :src="product.imageUrl" :alt="`${product.categoryLabel}品类示意图`" @error="imageFallback"/></a><span class="illustration-label">品类示意</span></div><div class="product-info"><h2 :title="product.name"><a :href="`#product/${product.id}`">{{ product.name }}</a></h2><p class="product-meta" :class="{ 'product-meta--specs': !showSummaryCategory(product.category) }"><template v-if="showSummaryCategory(product.category)"><span>{{ product.categoryLabel }}</span><span class="meta-dot">·</span></template>{{ product.summary }}</p><ProductPerformanceTags :tags="product.performanceTags" compact/><div class="product-bottom"><span class="product-price"><span class="currency-symbol">¥</span> {{ formatPrice(product.price) }}</span><span class="stock" :class="{ unavailable: product.stock === 0 }">{{ product.stock === 0 ? '暂时缺货' : `库存 ${product.stock} 件` }}</span></div></div></article></div>
-        <p v-if="status === 'ready'" class="catalog-note">价格与库存仅供本机演示，非实时市场报价。<button @click="showDataNote = !showDataNote" :aria-expanded="showDataNote">{{ showDataNote ? '收起数据说明' : '查看数据说明' }} ↗</button></p>
-        <div v-if="showDataNote" class="data-note"><h2>关于演示数据</h2><p>商品型号来自公开资料。图片为本站绘制的品类示意图。价格和库存采用本地演示数据。</p><ul><li v-for="product in data" :key="product.id"><a :href="product.sourceUrl" target="_blank" rel="noopener noreferrer">{{ product.name }} · 型号资料</a></li></ul></div>
+        <div v-else class="product-grid"><article v-for="product in visibleProducts" :key="product.id" class="product-card"><div class="product-image"><a :data-motherboard-platform="motherboardPlatform(product)" :href="`#product/${product.id}`" tabindex="-1" aria-hidden="true"><img :src="product.imageUrl" :alt="`${product.categoryLabel}品类示意图`" @error="imageFallback"/></a></div><div class="product-info"><h2 :title="product.name"><a :href="`#product/${product.id}`">{{ product.name }}</a></h2><p class="product-meta" :class="{ 'product-meta--specs': !showSummaryCategory(product.category) }"><template v-if="showSummaryCategory(product.category)"><span>{{ product.categoryLabel }}</span><span class="meta-dot">·</span></template>{{ product.summary }}</p><ProductPerformanceTags :tags="product.performanceTags" compact/><div class="product-bottom"><span class="product-price"><span class="currency-symbol">¥</span> {{ formatPrice(product.price) }}</span><span class="stock" :class="{ unavailable: product.stock === 0 }">{{ product.stock === 0 ? '暂时缺货' : `库存 ${product.stock} 件` }}</span></div></div></article></div>
       </section>
     </main>
     <ProductDetail v-if="detailId !== null" :id="detailId" :signed-in="signedIn" @close="closeDetail" @sign-in="openDetailSignIn"/>
-    <footer v-if="!diySection && !userCenterOpen" class="footer"><div class="page-width footer-inner"><StoreBrand class="footer-brand"/><p>专业 · 可靠 · 用心的电脑硬件商城</p><span class="footer-note">每一件配件，都为你的下一台电脑。</span></div></footer>
+    <footer v-if="!diySection && !userCenterOpen" class="footer">
+      <div class="page-width footer-inner"><StoreBrand class="footer-brand"/><p>专业 · 可靠 · 用心的电脑硬件商城</p></div>
+      <details v-if="status === 'ready'" class="page-width catalog-note">
+        <summary>价格与库存为本地演示数据 · 查看商品资料来源</summary>
+        <div class="data-note">
+          <p>商品型号来自公开资料，图片为品类示意图。</p>
+          <ul v-if="data?.length"><li v-for="product in data" :key="product.id"><a :href="product.sourceUrl" target="_blank" rel="noopener noreferrer">{{ product.name }} · 型号资料</a></li></ul>
+          <p v-else>当前列表暂无可查看的商品资料。</p>
+        </div>
+      </details>
+    </footer>
   </div>
 </template>

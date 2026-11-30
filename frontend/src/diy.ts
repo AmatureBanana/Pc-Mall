@@ -96,13 +96,13 @@ export function restoreWorkspace(): { workspace: Workspace; warning: string } {
       ...(item.manuallyEdited === true ? { manuallyEdited: true as const } : {}),
       ...(item.integratedGraphicsCpuId === undefined ? {} : { integratedGraphicsCpuId: item.integratedGraphicsCpuId }) }, warning: '' }
   } catch {
-    return { workspace: emptyWorkspace(), warning: '本标签页的临时配置无法恢复，原存储未删除；重新选择后将保存新的配置。' }
+    return { workspace: emptyWorkspace(), warning: '暂时找不到上次的配置，可以重新挑选配件。' }
   }
 }
 
 export function saveWorkspace(workspace: Workspace): string {
   try { sessionStorage.setItem(workspaceKey, JSON.stringify(workspace)); return '' }
-  catch { return '浏览器暂时无法保存临时配置；当前选择仍可编辑，刷新后可能无法恢复。' }
+  catch { return '当前浏览器暂时无法自动保存配置。选齐后可先转入购物车，再刷新页面。' }
 }
 
 /** Stores the diagnostic snapshot only; a storage failure never blocks editing or restoration. */
@@ -188,7 +188,7 @@ export function describeRestoration(seen: SeenSnapshot | null, quote: Quote, che
         OFF_SALE: '已下架', OUT_OF_STOCK: '暂时缺货',
       }
       changes.push({ kind: 'AVAILABILITY_CHANGED', category: item.category, productId: item.productId,
-        message: `${label}：商品状态由「${states[before.state]}」变为「${states[item.state]}」，已按当前库存与商品状态重验。` })
+        message: `${label}：商品状态由「${states[before.state]}」变为「${states[item.state]}」。` })
     }
     if (before?.state === 'VALID' && before.stock !== undefined && item.product && before.stock !== item.product.stock) {
       changes.push({ kind: 'STOCK_CHANGED', category: item.category, productId: item.productId,
@@ -229,7 +229,7 @@ export async function loadQuote(workspace: Workspace, signal: AbortSignal, asses
       && (item.state === 'NOT_FOUND' ? item.product === null : isProductIdentity(item.product) && item.product.id === item.productId)
       && (item.state === 'VALID' ? isMoney(item.amount) && item.product?.category === item.category : item.amount === null))
     || (quote.total === null) !== quote.items.some((item: QuoteItem) => item.state !== 'VALID')) {
-    throw new Error('参考报价数据异常，已保留当前选择，请重试。')
+    throw new Error('暂时无法显示参考价格，请重试。')
   }
   return quote as Quote
 }
@@ -263,7 +263,7 @@ export async function loadCompatibility(workspace: Workspace, signal: AbortSigna
     body: JSON.stringify(body) })
   if (!response.ok) throw new Error('兼容检测暂时不可用，已保留当前选择，请重试。')
   const check = (await response.json())?.data
-  if (!isCompatibility(check, workspace)) throw new Error('兼容检测数据异常，已保留当前选择，请重试。')
+  if (!isCompatibility(check, workspace)) throw new Error('暂时无法显示兼容检测结果，请重试。')
   return check
 }
 

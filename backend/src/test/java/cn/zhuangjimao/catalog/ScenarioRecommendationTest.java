@@ -105,6 +105,7 @@ class ScenarioRecommendationTest {
         }
         assertFailures(400, "INVALID_INPUT", "0");
         assertFailures(200, "BUDGET_INSUFFICIENT", "1.00");
+        assertThat(read("OFFICE", "1.00").path("message").asText()).containsPattern("办公方案.*最低约需 ¥[0-9]+\\.[0-9]{2}");
     }
 
     @Test void unavailableOrUnscoredCpuCannotBecomeASuccess() throws Exception {

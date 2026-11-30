@@ -30,7 +30,7 @@ public class CompatibilityService {
 
     private static final List<CompatibilityResult.Unexecuted> EXTENSIONS =
             List.of("E01", "E02", "E03", "E04", "E05", "E06").stream()
-                    .map(rule -> new CompatibilityResult.Unexecuted(rule, "P1 扩展检查未执行，相关风险尚未完全验证。"))
+                    .map(rule -> new CompatibilityResult.Unexecuted(rule, "装机前建议再确认主板 BIOS 版本、内存兼容列表与机箱走线空间。"))
                     .toList();
 
     /** The independent cooler is always required, including CPUs supplied with a stock cooler. */

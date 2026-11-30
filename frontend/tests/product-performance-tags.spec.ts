@@ -21,7 +21,7 @@ test('CPU details distinguish Blender rendering and sourced Geekbench scores', a
   })
   await page.reload()
   await expect(scores).toContainText('Blender 渲染参考分')
-  await expect(scores.getByText('暂无已核验成绩')).toHaveCount(2)
+  await expect(scores.getByText('暂未收录该型号跑分')).toHaveCount(2)
 })
 
 test('storefront cards round score labels returned with two decimal places', async ({ page }) => {
@@ -78,7 +78,7 @@ test('all catalog cards, searched products, details and administration show cate
   await expect(detail.getByRole('list', { name: '性能标签', exact: true }).getByRole('link').first()).toHaveAttribute('href', /opendata\.blender\.org/)
   await detail.getByRole('button', { name: '关闭详情' }).click()
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
   await login.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
   await login.getByRole('button', { name: '登录', exact: true }).click()

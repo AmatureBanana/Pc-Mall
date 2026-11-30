@@ -9,7 +9,7 @@ async function signIn(page: Page) {
   const password = 'PaymentPassword123!'
   expect((await write(page.request, '/api/auth/register', { username, password, confirmPassword: password })).status()).toBe(201)
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(username)
   await login.getByLabel('密码', { exact: true }).fill(password)
   await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -59,15 +59,15 @@ test('owner browses history, confirms simulated payment and safely retries a los
     await expect(history.getByRole('link', { name: second.orderNumber })).toBeVisible()
     await page.screenshot({ path: 'test-results/task18-history.png', fullPage: true, animations: 'disabled' })
     await history.getByRole('link', { name: first.orderNumber }).click()
-    const detail = page.getByRole('main', { name: '订单结果' })
-    await expect(detail.getByLabel('订单成交总额')).toHaveText('¥30.03')
+    const detail = page.getByRole('main', { name: '订单详情' })
+    await expect(detail.getByLabel('订单总额')).toHaveText('¥30.03')
     await expect(page.getByRole('navigation', { name: '商城导航' }).locator('.active')).toHaveCount(0)
     const stock = (await (await admin.get(productPath)).json()).data
     expect((await write(admin, `${productPath}/price`, { revision: stock.product.revision, price: '99.99', reason: '成交后价格变化' })).status()).toBe(200)
     await detail.getByRole('button', { name: '模拟支付', exact: true }).click()
     const dialog = page.getByRole('dialog', { name: '确认模拟支付' })
     await expect(dialog).toContainText('¥30.03')
-    await expect(dialog).toContainText('站内模拟')
+    await expect(dialog).toContainText('当前为演示环境模拟支付')
     let paid: unknown
     await page.route(`**/api/orders/${first.orderNumber}/pay`, async route => {
       const response = await route.fetch()
@@ -108,7 +108,7 @@ test('owner browses history, confirms simulated payment and safely retries a los
     await expect(history).not.toContainText(first.orderNumber)
     await page.goto(`/#order/${first.orderNumber}`)
     await expect(detail.getByRole('alert')).toContainText('订单不存在')
-    await expect(detail.getByLabel('订单成交总额')).not.toBeVisible()
+    await expect(detail.getByLabel('订单总额')).not.toBeVisible()
     expect((await write(page.request, `/api/orders/${first.orderNumber}/pay`, {})).status()).toBe(404)
   } finally {
     if (productPath) {
@@ -145,5 +145,5 @@ test('payment session expiry keeps login feedback visible and disables confirmat
   await expect(dialog.getByRole('alert')).toContainText('登录已过期')
   await expect(dialog.getByRole('button', { name: '确认模拟支付', exact: true })).toBeDisabled()
   await dialog.getByRole('link', { name: '前往登录' }).click()
-  await expect(page.getByRole('dialog', { name: '统一登录' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '登录装机猫' })).toBeVisible()
 })

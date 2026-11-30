@@ -16,7 +16,7 @@ async function register(page: Page) {
 
 async function login(page: Page, username: string, secret = password) {
   await page.goto('/#login')
-  const form = page.getByRole('dialog', { name: '统一登录' })
+  const form = page.getByRole('dialog', { name: '登录装机猫' })
   await form.getByLabel('用户名', { exact: true }).fill(username)
   await form.getByLabel('密码', { exact: true }).fill(secret)
   await form.getByRole('button', { name: '登录', exact: true }).click()
@@ -68,9 +68,9 @@ test('password change rejects mistakes then signs out both independent browser s
     await expect(profile.getByRole('alert')).toContainText('两次输入的新密码不一致')
     await profile.getByLabel('确认新密码', { exact: true }).fill('ChangedPassword456!')
     await profile.getByRole('button', { name: '修改密码并重新登录' }).click()
-    const form = page.getByRole('dialog', { name: '统一登录' })
+    const form = page.getByRole('dialog', { name: '登录装机猫' })
     await expect(form).toBeVisible()
-    await expect(form.getByRole('status')).toContainText('密码修改成功')
+    await expect(form.getByRole('status')).toContainText('密码已修改')
     await expect(form.getByLabel('密码', { exact: true })).toHaveValue('')
     await other.reload()
     await expect(other.getByRole('button', { name: '游客用户菜单', exact: true })).toBeVisible()
@@ -87,7 +87,7 @@ test('an anonymous profile link offers a clear path to login', async ({ page }) 
   const profile = page.getByRole('main', { name: '个人中心' })
   await expect(profile.getByRole('alert')).toContainText('请重新登录')
   await profile.getByRole('button', { name: '前往登录' }).click()
-  await expect(page.getByRole('dialog', { name: '统一登录' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '登录装机猫' })).toBeVisible()
 })
 
 

@@ -79,7 +79,7 @@ public final class CompatibilityRules {
         var read = new Read(parts, Field.of(category, size), Field.of(CASE, limit));
         if (category == GPU && !gpuSelected) return read.result(rule, RuleState.NOT_APPLICABLE, "未选择独显，显卡长度检查不适用。");
         if (!read.allPresent()) return read.pending(rule);
-        if (!read.allUsable()) return read.unknown(rule, Labels.of(category) + "尺寸或机箱有效限制缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown(rule, Labels.of(category) + "尺寸或机箱有效限制暂缺规格参数，暂时无法判断兼容情况。");
         BigDecimal actual = read.decimal(category, size), maximum = read.decimal(CASE, limit);
         return read.result(rule, actual.compareTo(maximum) <= 0 ? RuleState.PASS : RuleState.FAIL,
                 Labels.of(category) + "尺寸 " + actual.toPlainString() + " mm，机箱默认安装有效限制 " + maximum.toPlainString() + " mm；尺寸不超过限制才通过。");
@@ -95,7 +95,7 @@ public final class CompatibilityRules {
         if (gpuSelected && !read.usable(GPU, "boardPowerEstimate")) unknown.add("显卡整卡功耗");
         if (!read.usable(PSU, "ratedPower")) unknown.add("电源额定功率");
         if (!unknown.isEmpty()) {
-            return read.unknown("C08", "缺少可核验的数值或来源：" + String.join("、", unknown) + "。");
+            return read.unknown("C08", "暂时无法判断电源是否合适，还缺这些功耗规格：" + String.join("、", unknown) + "。");
         }
         BigDecimal cpu = read.decimal(CPU, "tdp");
         BigDecimal gpu = gpuSelected ? read.decimal(GPU, "boardPowerEstimate") : BigDecimal.ZERO;
@@ -112,17 +112,17 @@ public final class CompatibilityRules {
         var read = new Read(parts, Field.of(GPU, "installationInterface"), Field.of(MOTHERBOARD, "gpuInterfaces"));
         if (!gpuSelected) return read.result("C06", RuleState.NOT_APPLICABLE, "未选择独显，安装接口检查不适用。");
         if (!read.allPresent()) return read.pending("C06");
-        if (!read.allUsable()) return read.unknown("C06", "显卡安装接口或主板可用插槽缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C06", "显卡安装接口或主板可用插槽暂缺规格参数，暂时无法判断兼容情况。");
         String connection = read.value(GPU, "installationInterface");
         return read.result("C06", read.values(MOTHERBOARD, "gpuInterfaces").contains(connection) ? RuleState.PASS : RuleState.FAIL,
-                "显卡安装接口为 " + connection + "，主板支持：" + String.join("、", read.values(MOTHERBOARD, "gpuInterfaces")) + "；仅比较安装接口，不以 PCIe 代际差异判定冲突。");
+                "显卡安装接口为 " + connection + "，主板支持：" + String.join("、", read.values(MOTHERBOARD, "gpuInterfaces")) + "。PCIe 插槽可兼容较早代际的显卡。");
     }
 
     /** C01: the CPU socket must equal the motherboard socket. */
     private static RuleResult socket(Map<HardwareCategory, Part> parts) {
         var read = new Read(parts, Field.of(CPU, "socket"), Field.of(MOTHERBOARD, "socket"));
         if (!read.allPresent()) return read.pending("C01");
-        if (!read.allUsable()) return read.unknown("C01", "CPU 或主板的插槽缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C01", "CPU 或主板的插槽暂缺规格参数，暂时无法判断兼容情况。");
         String cpu = read.value(CPU, "socket"), board = read.value(MOTHERBOARD, "socket");
         String cpuLabel = HardwareParameters.socketLabel(cpu);
         if (cpu.equals(board)) return read.result("C01", RuleState.PASS, "CPU 与主板插槽一致：" + cpuLabel + "。");
@@ -149,7 +149,7 @@ public final class CompatibilityRules {
             if (sticks > slots) return read.result("C02", RuleState.FAIL,
                         "已选内存共 " + sticks + " 条，主板仅有 " + slots + " 个内存插槽，无法全部安装。");
         }
-        if (!read.allUsable()) return read.unknown("C02", "内存代际、插槽数或内存条数缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C02", "内存代际、插槽数或内存条数暂缺规格参数，暂时无法判断兼容情况。");
         long slots = read.integer(MOTHERBOARD, "memorySlots");
         long sticks = read.integer(MEMORY, "stickCount") * parts.get(MEMORY).quantity();
         return read.result("C02", RuleState.PASS,
@@ -160,7 +160,7 @@ public final class CompatibilityRules {
     private static RuleResult cooler(Map<HardwareCategory, Part> parts) {
         var read = new Read(parts, Field.of(CPU, "socket"), Field.of(COOLER, "supportedSockets"));
         if (!read.allPresent()) return read.pending("C03");
-        if (!read.allUsable()) return read.unknown("C03", "CPU 插槽或散热器支持清单缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C03", "CPU 插槽或散热器支持清单暂缺规格参数，暂时无法判断兼容情况。");
         String socket = read.value(CPU, "socket");
         List<String> supported = read.values(COOLER, "supportedSockets");
         String socketLabel = HardwareParameters.socketLabel(socket);
@@ -174,7 +174,7 @@ public final class CompatibilityRules {
     private static RuleResult boardFormFactor(Map<HardwareCategory, Part> parts) {
         var read = new Read(parts, Field.of(MOTHERBOARD, "formFactor"), Field.of(CASE, "supportedMotherboardFormFactors"));
         if (!read.allPresent()) return read.pending("C04");
-        if (!read.allUsable()) return read.unknown("C04", "主板板型或机箱支持板型集合缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C04", "主板板型或机箱支持板型集合暂缺规格参数，暂时无法判断兼容情况。");
         String formFactor = read.value(MOTHERBOARD, "formFactor");
         List<String> supported = read.values(CASE, "supportedMotherboardFormFactors");
         if (supported.contains(formFactor)) return read.result("C04", RuleState.PASS, "机箱支持 " + formFactor + " 板型。");
@@ -191,7 +191,7 @@ public final class CompatibilityRules {
                 Field.of(MOTHERBOARD, "ssdSlots"),
                 Field.of(SSD, "formFactor"), Field.of(SSD, "interface"), Field.of(SSD, "protocol"));
         if (!read.allPresent()) return read.pending("C05");
-        if (!read.usable(MOTHERBOARD, "ssdSlots")) return read.unknown("C05", "主板的 SSD 安装组合缺少已核验值或来源，无法判断。");
+        if (!read.usable(MOTHERBOARD, "ssdSlots")) return read.unknown("C05", "主板的 SSD 安装组合暂缺规格参数，暂时无法判断兼容情况。");
         boolean knownForm = read.usable(SSD, "formFactor");
         boolean knownConnection = read.usable(SSD, "interface");
         boolean knownProtocol = read.usable(SSD, "protocol");
@@ -215,10 +215,10 @@ public final class CompatibilityRules {
             if (knownConnection) known.add(connection);
             if (knownProtocol) known.add(protocol);
             return read.result("C05", RuleState.FAIL,
-                    "主板未提供同时满足 SSD 已核验条件（" + String.join(" · ", known)
-                            + "）的安装组合，可安装组合为：" + describeSlots(slots) + "。");
+                    "主板暂不支持这款 SSD 的规格与接口组合（" + String.join(" · ", known)
+                            + "）。当前主板支持：" + describeSlots(slots) + "。");
         }
-        if (!read.allUsable()) return read.unknown("C05", "SSD 安装组合或硬盘的规格、接口、协议缺少已核验值或来源，无法判断。");
+        if (!read.allUsable()) return read.unknown("C05", "SSD 安装组合或硬盘的规格、接口、协议暂缺规格参数，暂时无法判断兼容情况。");
         return read.result("C05", RuleState.PASS,
                 "主板提供 " + formFactor + " · " + connection + " · " + protocol + " 的有效安装组合。");
     }

@@ -280,9 +280,9 @@ async function removeRows(all: boolean) {
                 <HardwareIcon name="trash"/>移除整套
               </ElButton></div>
             </div>
-            <ul v-if="group.reasons?.length" class="cart-problem"><li v-for="reason in group.reasons" :key="reason">{{ reason }}</li></ul>
+            <ul v-if="group.reasons?.length" class="cart-problem"><li v-for="reason in group.reasons" :key="reason">{{ reason.replace(/^C\d{2}：/, '') }}</li></ul>
           </section>
-          <p v-if="groups.length" class="cart-hint"><HardwareIcon name="alert"/>配置组是一套完整装机方案，组内配件不能在购物车中单独修改或删除。</p>
+          <p v-if="groups.length" class="cart-hint"><HardwareIcon name="alert"/>整套装机方案会按套结算。想更换其中的配件，点击「返回 DIY 编辑」。</p>
         </template>
       </section>
       <aside class="cart-summary" aria-label="结算信息">
@@ -297,25 +297,25 @@ async function removeRows(all: boolean) {
         <button type="button" class="cart-text-button" :disabled="loading || operationBusy" @click="refresh">刷新价格与库存</button>
       </aside>
     </div>
-    <p v-if="directCheckout && quoteBusy" role="status">正在核验并创建订单…</p>
+    <p v-if="directCheckout && quoteBusy" role="status">正在确认商品并创建订单…</p>
     <ElDialog v-if="!directCheckout" v-model="quoteOpen" title="创建订单" width="min(720px, calc(100vw - 32px))" align-center
       :close-on-click-modal="false" @close="closeQuote">
       <p v-if="error" role="alert" class="auth-error">{{ error }}</p>
-      <p v-if="quoteBusy" role="status">正在重新核验选中项…</p>
+      <p v-if="quoteBusy" role="status">正在核对所选商品的价格、库存和搭配…</p>
       <template v-if="quote">
         <p v-if="quote.status === 'RECONFIRMATION_REQUIRED'" role="alert" class="auth-error">报价或商品信息发生变化，请核对最新明细并再次确认。</p>
         <ul v-if="priceChanges.length" class="cart-problem" aria-label="价格变化"><li v-for="change in priceChanges" :key="change">{{ change }}</li></ul>
-        <section aria-label="服务端选中明细">
+        <section aria-label="订单商品明细">
           <p v-for="item in quote.items" :key="item.id">{{ item.name }} · {{ item.sku }} ×{{ item.quantity }} · ¥{{ formatPrice(item.price) }} · 小计 ¥{{ formatPrice(item.amount) }}</p>
-          <div v-for="group in quote.configurations" :key="group.id"><h3>完整配置组 #{{ group.id }} · ¥{{ formatPrice(group.amount) }}</h3>
+          <div v-for="(group, index) in quote.configurations" :key="group.id"><h3>装机方案 {{ index + 1 }} · ¥{{ formatPrice(group.amount) }}</h3>
             <p v-for="item in group.items" :key="item.productId">{{ item.categoryLabel }}：{{ item.name }} · {{ item.sku }} ×{{ item.quantity }} · ¥{{ formatPrice(item.price) }}</p>
           </div>
         </section>
-        <p>服务端选中总额：<strong aria-label="服务端选中总额" class="cart-price">¥{{ formatPrice(quote.total) }}</strong></p>
-        <p v-if="quote.status === 'READY'" role="status" class="auth-success">预检查通过，当前报价已确认。创建订单时仍须重新核验。</p>
+        <p>订单合计：<strong aria-label="订单合计" class="cart-price">¥{{ formatPrice(quote.total) }}</strong></p>
+        <p v-if="quote.status === 'READY'" role="status" class="auth-success">所选商品的价格、库存与配件搭配已确认，可以提交订单。</p>
       </template>
-      <p class="cart-summary-note">重新核验报价不预占库存；点击“创建订单”后才会下单并预占。确认报价不锁价，价格再次变化须重新确认。</p>
-      <template #footer><ElButton @click="closeQuote">返回购物车</ElButton><ElButton v-if="quote && quote.status !== 'READY'" type="primary" :loading="quoteBusy" :disabled="quoteBusy || orderBusy" @click="checkQuote(true)">确认并重新核验报价</ElButton>
+      <p class="cart-summary-note">提交订单后将为你预留库存。如结算前价格有变动，系统会再次提醒确认。</p>
+      <template #footer><ElButton @click="closeQuote">返回购物车</ElButton><ElButton v-if="quote && quote.status !== 'READY'" type="primary" :loading="quoteBusy" :disabled="quoteBusy || orderBusy" @click="checkQuote(true)">确认并更新报价</ElButton>
         <ElButton type="primary" :loading="orderBusy" :disabled="!quote || quote.status !== 'READY' || quoteBusy || orderBusy || !!orderAttempt" @click="submitOrder">创建订单</ElButton>
         <ElButton v-if="orderAttempt?.uncertain" :loading="orderBusy" @click="createOrder()">重试确认上次下单</ElButton>
       </template>

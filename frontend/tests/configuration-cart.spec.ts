@@ -21,7 +21,7 @@ async function register(page: Page) {
 }
 
 async function signIn(page: Page, credentials: { username: string; password: string }) {
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
@@ -87,7 +87,7 @@ test('guest can cancel sign-in or resume transfer to the cart after login', asyn
   await transfer(page).click()
   await expect(page).toHaveURL(/#login$/)
   await expect(confirmation(page)).not.toBeVisible()
-  await page.getByRole('dialog', { name: '统一登录' }).getByRole('button', { name: 'Close this dialog' }).click()
+  await page.getByRole('dialog', { name: '登录装机猫' }).getByRole('button', { name: 'Close this dialog' }).click()
   await expect(page).toHaveURL(/#diy$/)
   expect(submissions).toEqual([])
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pc-mall.diy.workspace.v1')!))).toEqual(original)

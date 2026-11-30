@@ -38,23 +38,37 @@ public class PerformanceReferences {
 
     /** Pure evaluation also used by batched catalog labels, with one consistent source snapshot. */
     Score evaluate(Product product,JsonNode parameters,PerformanceMapper.Stored saved) throws Exception {
+        return evaluate(product, parameters, saved, true);
+    }
+
+    private Score evaluate(Product product, JsonNode parameters, PerformanceMapper.Stored saved, boolean buyerCopy) throws Exception {
         if (CapacityPerformance.supports(product.category())) return CapacityPerformance.evaluate(product.category(),parameters);
         if (!Set.of("CPU","GPU").contains(product.category())) return null;
-        if (saved==null) return score("MISSING",null,null,"尚无经过核验的性能参考。");
+        if (saved==null) return score("MISSING",null,null,
+                buyerCopy ? "暂未收录该型号的公开渲染基准数据。" : "尚无经过核验的性能参考。");
         var reference=json.readTree(saved.referenceData());
         if (!reference.path("valid").asBoolean()) return score("INVALID",null,reference,"该性能参考已标记为无效。");
         if (!json.readTree(saved.identityData()).equals(identity(product,parameters))) return score("STALE",null,reference,"商品型号或变体参数已变化，需要重新核验评分。");
         List<String> reasons=problems(product,reference,parameters);
         if (!reasons.isEmpty()) return score("INVALID",null,reference,String.join("；",reasons));
         return score("VALID",PerformanceScores.score(product.category(),new BigDecimal(reference.path("rawScore").asText())),reference,
-                product.category().equals("GPU") ? "GPU型号级Blender渲染参考，不是该板卡单卡实测或游戏FPS。" : "固定版本Blender渲染参考，不代表游戏FPS或整机性能。");
+                renderingNote(product.category().equals("GPU"), buyerCopy));
+    }
+
+    private static String renderingNote(boolean gpu, boolean buyerCopy) {
+        if (buyerCopy) return gpu ? "基于同型号 GPU 的 Blender 公开渲染基准换算，适合对比显卡的渲染性能。"
+                : "基于 Blender 公开渲染基准换算，适合对比 CPU 的多核计算与渲染能力。";
+        return gpu ? "GPU型号级Blender渲染参考，不是该板卡单卡实测或游戏FPS。"
+                : "固定版本Blender渲染参考，不代表游戏FPS或整机性能。";
     }
 
     @Transactional(readOnly=true)
     public View detail(long id) throws Exception {
         var product=product(id); rendering(product);
         var saved=store.find(id);
-        return new View(id,product.revision(),saved==null ? json.createObjectNode() : json.readTree(saved.referenceData()),read(id),computeType(product,parameters(id)));
+        var parameters=parameters(id);
+        return new View(id,product.revision(),saved==null ? json.createObjectNode() : json.readTree(saved.referenceData()),
+                evaluate(product,parameters,saved,false),computeType(product,parameters));
     }
 
     @Transactional(rollbackFor=Exception.class)

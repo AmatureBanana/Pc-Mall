@@ -73,7 +73,7 @@ class ProductPerformanceTags {
     private Product withDisplaySummary(Product product,Map<String,JsonNode> fields,String platform) {
         return switch (product.category()) {
             case "CPU" -> {
-                String socket=textValue(fields,"socket","插槽待核验");
+                String socket=textValue(fields,"socket","插槽待补充");
                 String label=HardwareParameters.socketLabel(socket);
                 yield product.withSummary(label.equals(socket) ? product.brand()+" · "+socket : label);
             }
@@ -81,9 +81,9 @@ class ProductPerformanceTags {
                 var field=known(fields,"memorySlots");
                 var slots=field==null ? null : field.path("value");
                 var slotLabel=slots!=null && slots.isIntegralNumber() && slots.canConvertToInt() && slots.intValue()>0
-                        ? slots.intValue()+"个内存插槽" : "内存插槽数待核验";
-                yield product.withSummary(String.join(" · ",platform==null ? "平台待核验" : platform+"平台",
-                        textValue(fields,"formFactor","板型待核验"),slotLabel));
+                        ? slots.intValue()+"个内存插槽" : "插槽数待补充";
+                yield product.withSummary(String.join(" · ",platform==null ? "平台待补充" : platform+"平台",
+                        textValue(fields,"formFactor","板型待补充"),slotLabel));
             }
             case "COOLER" -> {
                 var tokens=summaryTokens(product);
@@ -119,7 +119,7 @@ class ProductPerformanceTags {
             case "PSU" -> {
                 var modularity=textValue(fields,"cableModularity","");
                 if (modularity.isEmpty()) {
-                    modularity=summaryTokens(product).stream().filter(PSU_MODULARITY::contains).findFirst().orElse("模组待核验");
+                    modularity=summaryTokens(product).stream().filter(PSU_MODULARITY::contains).findFirst().orElse("线材类型待补充");
                 }
                 if (modularity.equals("非模组")) modularity="直出线";
                 yield summarize(product,summaryNumber(fields,"ratedPower","W","","W"),modularity,textValue(fields,"formFactor",""));
@@ -163,7 +163,7 @@ class ProductPerformanceTags {
                     "SCORE",score.reference().path("sourceUrl").asText(),score.note()));
             else {
                 var estimate=CatalogScoreEstimate.tag(product.category(),fields,score.note());
-                tags.add(estimate!=null ? estimate : new Tag("score",capacity ? "综合评分待核验" : "渲染评分待核验","UNVERIFIED","",score.note()));
+                tags.add(estimate!=null ? estimate : new Tag("score","评分整理中","UNVERIFIED","",score.note()));
             }
         }
         switch (product.category()) {
@@ -173,36 +173,36 @@ class ProductPerformanceTags {
             }
             case "GPU" -> {
                 number(tags,fields,"vram","","GB显存","GB","");
-                number(tags,fields,"boardPowerEstimate","板卡功耗","W","W","厂商总板卡功耗，不是整机功耗。");
+                number(tags,fields,"boardPowerEstimate","板卡功耗","W","W","显卡满载时的参考功耗，选电源时还需计入 CPU 和其他配件并预留余量。");
             }
             case "MEMORY" -> {
-                number(tags,fields,"totalCapacity","","GB内存","GB","按当前商品的标称内存容量计算。");
-                text(tags,fields,"generation","","代际规格不代表超频或整机运行速度已验证。");
+                number(tags,fields,"totalCapacity","","GB内存","GB","这套内存的总容量，影响同时运行多个软件和大型游戏时的流畅度。");
+                text(tags,fields,"generation","","DDR4、DDR5 等内存类型需与主板支持的类型一致。");
             }
             case "SSD" -> {
-                number(tags,fields,"capacity","","GB SSD","GB","十进制标称容量，1TB=1000GB；原始单位见分类参数。");
-                text(tags,fields,"protocol","","协议规格，实际安装能力须由兼容检查确认。");
+                number(tags,fields,"capacity","","GB SSD","GB","硬盘标称容量按 1 TB = 1000 GB 换算，系统显示的可用空间通常略少。");
+                text(tags,fields,"protocol","","NVMe 固态硬盘通常比 SATA 固态硬盘读写更快，选配时会自动核对主板支持情况。");
             }
             case "MOTHERBOARD" -> {
-                set(tags,fields,"memoryGenerations","","支持的内存代际，不代表整机兼容已通过。");
+                set(tags,fields,"memoryGenerations","","搭配内存时，请选择这块主板支持的内存类型。");
                 number(tags,fields,"memorySlots","","个内存槽","个","");
-                number(tags,fields,"m2Slots","标称","个M.2槽","个","厂商标称槽数；实际可用性受CPU型号、共享资源和安装条件影响。");
+                number(tags,fields,"m2Slots","标称","个M.2槽","个","主板的 M.2 固态硬盘插槽数量，方便扩展存储。可用插槽请结合 CPU 型号与主板手册确认。");
             }
             case "PSU" -> {
-                number(tags,fields,"ratedPower","额定","W","W","额定功率，不是整机功耗或能效评分。");
-                text(tags,fields,"atxVersion","ATX ","电源标准版本，不是主板板型。");
+                number(tags,fields,"ratedPower","额定","W","W","电源可长期稳定输出的功率，建议比整机估算功耗至少高 15%。");
+                text(tags,fields,"atxVersion","ATX ","电源供电规范的版本，较新版本对高功耗显卡的瞬时用电需求有更明确的要求。");
             }
             case "CASE" -> {
-                number(tags,fields,"maxGpuLength","显卡限长","mm","mm","默认安装条件；前置冷排等额外占位需要另行核验。");
-                number(tags,fields,"maxCoolerHeight","散热限高","mm","mm","默认安装条件下的散热器高度限制。");
+                number(tags,fields,"maxGpuLength","显卡限长","mm","mm","机箱默认可容纳的最长显卡尺寸。若加装前置冷排，请按冷排和风扇的实际厚度多预留空间。");
+                number(tags,fields,"maxCoolerHeight","散热限高","mm","mm","机箱默认可容纳的最高塔式风冷散热器。");
             }
             case "COOLER" -> {
-                number(tags,fields,"height","高度","mm","mm","完整散热器高度，不是裸塔高度，不代表散热能力已验证。");
-                set(tags,fields,"supportedSockets","支持","插槽支持清单，不是完整装机兼容结论。");
+                number(tags,fields,"height","高度","mm","mm","散热器的整体安装高度，请选在机箱的散热限高以内。");
+                set(tags,fields,"supportedSockets","支持","这款散热器随附的扣具支持这些 CPU 插槽。");
             }
             default -> { }
         }
-        if (tags.isEmpty()) tags.add(new Tag("missing","能力资料待核验","UNVERIFIED","","缺少有来源的结构化参数。"));
+        if (tags.isEmpty()) tags.add(new Tag("missing","参数整理中","UNVERIFIED","","商品规格正在补充。"));
         return List.copyOf(tags);
     }
 

@@ -66,7 +66,7 @@ async function registerUser(page: Page) {
 async function openSignIn(page: Page) {
   await page.getByRole('button', { name: '游客用户菜单', exact: true }).click()
   await page.getByRole('navigation', { name: '用户功能' }).getByRole('button', { name: '登录', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await expect(dialog).toBeVisible()
   return dialog
 }
@@ -174,12 +174,11 @@ test('a guest configuration returns after sign-in with authoritative revalidatio
   await expect(page.getByText(credentials.nickname)).toBeVisible()
   const banner = restoration(page)
   await expect(banner).toBeVisible()
-  await expect(banner).toContainText('已恢复登录前的工作区')
-  await expect(banner).toContainText('商品、价格、库存与参数均为服务端当前数据')
-  await expect(banner).toContainText('本次恢复不会自动加入购物车或下单')
-  await expect(banner).toContainText('当前数据与登录前所见一致')
+  await expect(banner).toContainText('已为你找回登录前的 7 项配件，价格与库存均为最新状态。')
+  await expect(banner.getByRole('list', { name: '登录恢复发现的商品变化' })).toHaveCount(0)
+  await expect(banner.getByRole('button', { name: '关闭登录恢复摘要' })).toBeVisible()
 
-  await expect(configuration(page)).toContainText('已选择 8 / 8 项')
+  await expect(configuration(page)).toContainText('已选 8 / 8 件配件')
   await expect(diagnostics(page)).toContainText('核心检测通过')
   await expect(configuration(page).getByLabel('当前参考总价')).toHaveText(total)
   // The restored references, their DIY source and the revision are exactly the guest's own workspace.
@@ -205,7 +204,7 @@ test('a failed or cancelled sign-in keeps the guest configuration and adds nothi
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('用户名或密码错误')
   await expect(restoration(page)).toHaveCount(0)
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
   await expect(configuration(page).getByLabel('当前参考总价')).toHaveText('¥1,499.00')
   expect(await workshopSnapshot(page)).toBe(saved)
 
@@ -213,7 +212,7 @@ test('a failed or cancelled sign-in keeps the guest configuration and adds nothi
   await expect(dialog).toBeHidden()
   // Cancelling the unified login returns to the workspace it was opened from.
   await expect(page).toHaveURL(/#diy$/)
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
   await expect(configuration(page).getByLabel('当前参考总价')).toHaveText('¥1,499.00')
   await expect(restoration(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name: '游客用户菜单', exact: true })).toBeVisible()
@@ -246,11 +245,11 @@ test('price and parameter changes are diagnosed after restoration and the refere
     await signIn(page, credentials)
 
     const banner = restoration(page)
-    await expect(banner).toContainText('已恢复登录前的工作区')
+    await expect(banner).toContainText('已为你找回登录前的')
     await expect(banner).toContainText('电源参考价由 ¥100.00 变为 ¥120.50')
     // The fingerprint moved, so a parameter or sale change is also honestly reported.
-    await expect(banner).toContainText('服务端参数指纹与登录前所见不同')
-    await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+    await expect(banner).toContainText('部分配件资料刚有更新')
+    await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
     await expect(configuration(page)).toContainText(fixture.name)
     await expect(configuration(page).getByRole('button', { name: '移除 电源', exact: true })).toBeVisible()
     expect(purchases).toEqual([])
@@ -271,7 +270,7 @@ test('an off-sale or out-of-stock reference is reported after restoration instea
     await signIn(page, credentials)
 
     await expect(restoration(page)).toContainText('电源：商品已下架，请替换。')
-    await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+    await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
     await expect(configuration(page)).toContainText(fixture.name)
     await expect(configuration(page)).toContainText('配置存在问题')
 
@@ -282,7 +281,7 @@ test('an off-sale or out-of-stock reference is reported after restoration instea
     expect((await admin.post(`${fixture.path}/status`, { revision: (await admin.detail(fixture.path)).revision, status: 'ON_SALE' })).status()).toBe(200)
     expect((await admin.post(`${fixture.path}/stock`, { delta: -5, reason: '登录恢复缺货验证' })).status()).toBe(200)
     await page.goto('/#diy')
-    await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+    await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
     await signIn(page, credentials)
     await expect(restoration(page)).toContainText('电源：商品暂时缺货，请替换。')
     await expect(configuration(page)).toContainText(fixture.name)
@@ -295,14 +294,14 @@ test('an invalid restored reference keeps the user able to replace it', async ({
   })), WORKSPACE)
   await page.goto('/#diy')
   await expect(configuration(page)).toContainText('商品不存在')
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
   const credentials = await registerUser(page)
   await signIn(page, credentials)
   await expect(restoration(page)).toContainText('CPU：商品不存在，请移除或替换。')
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
   await expect(configuration(page).getByRole('button', { name: '移除 CPU', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '移除 CPU', exact: true }).click()
-  await expect(configuration(page)).toContainText('已选择 0 / 8 项')
+  await expect(configuration(page)).toContainText('已选 0 / 8 件配件')
 })
 
 test('an administrator signing in from the workspace still reaches the administration surface', async ({ page }) => {
@@ -317,7 +316,7 @@ test('an administrator signing in from the workspace still reaches the administr
   // The existing administration contract wins over restoration for administrators.
   await expect(page.getByRole('dialog', { name: '管理后台' })).toBeVisible()
   await page.goto('/#diy')
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
   await expect(configuration(page)).toContainText('Intel Core i5-14600KF')
   await expect(restoration(page)).toHaveCount(0)
 })
@@ -379,16 +378,17 @@ test('an edit made while restoration is in flight wins over the older restoratio
 
   await signIn(page, credentials)
   await pending
-  await expect(restoration(page)).toContainText('正在按服务端当前数据')
+  await expect(restoration(page)).toContainText('正在为你同步刚才的配置')
   await page.getByRole('button', { name: '选择 AMD Ryzen 7 7800X3D', exact: true }).click()
   release()
   await page.unrouteAll({ behavior: 'wait' })
 
-  await expect(configuration(page)).toContainText('修订 2')
+  await configuration(page).getByText('检测详情', { exact: true }).click()
+  await expect(configuration(page).getByLabel('检测详情').getByText(/修订 2 · 规则/)).toBeVisible()
   await expect(configuration(page)).toContainText('AMD Ryzen 7 7800X3D')
-  await expect(restoration(page)).toContainText('恢复期间配置已变更')
+  await expect(restoration(page)).toContainText('已按你最新的修改更新配置')
   await expect(restoration(page)).not.toContainText('旧恢复结果的插槽冲突')
-  await expect(page.getByRole('region', { name: '配置修订建议' })).not.toContainText('旧恢复结果的插槽冲突')
+  await expect(page.getByRole('region', { name: '配置建议' })).not.toContainText('旧恢复结果的插槽冲突')
 })
 
 for (const damaged of ['rule', 'references', 'duplicates', 'absent'] as const) {
@@ -401,6 +401,8 @@ for (const damaged of ['rule', 'references', 'duplicates', 'absent'] as const) {
       const seen = JSON.parse(sessionStorage.getItem(key)!)
       if (kind === 'absent') sessionStorage.removeItem(key)
       else {
+        seen.items[0].amount = '0.01'
+        seen.catalogVersion = 'f'.repeat(64)
         if (kind === 'rule') seen.ruleVersion = 'older-rule-version'
         if (kind === 'references') seen.items[0].productId = 9007199254740991
         if (kind === 'duplicates') seen.items.push(seen.items[0])
@@ -414,8 +416,10 @@ for (const damaged of ['rule', 'references', 'duplicates', 'absent'] as const) {
     await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
     await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
     await dialog.getByRole('button', { name: '登录', exact: true }).click()
-    await expect(restoration(page)).toContainText('已恢复登录前的工作区')
-    await expect(restoration(page)).not.toContainText('当前数据与登录前所见一致')
+    await expect(restoration(page)).toContainText('已为你找回登录前的')
+    await expect(restoration(page)).not.toContainText('参考价由')
+    await expect(restoration(page).getByRole('list', { name: '登录恢复发现的商品变化' })).toHaveCount(0)
+    await expect(restoration(page)).not.toContainText('部分配件资料刚有更新')
   })
 }
 
@@ -444,8 +448,8 @@ test('background revalidation cannot interrupt an in-flight restoration', async 
     document.dispatchEvent(new Event('visibilitychange'))
   })
   release()
-  await expect(restoration(page)).toContainText('已恢复登录前的工作区')
-  await expect(restoration(page)).not.toContainText('重验暂不可用')
+  await expect(restoration(page)).toContainText('已为你找回登录前的')
+  await expect(restoration(page)).not.toContainText('暂时没能同步最新价格和兼容检测结果')
 })
 
 test('a login flow reload preserves its workspace origin', async ({ page }) => {
@@ -455,12 +459,12 @@ test('a login flow reload preserves its workspace origin', async ({ page }) => {
   const credentials = await registerUser(page)
   await openSignIn(page)
   await page.reload()
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL(/#diy$/)
-  await expect(restoration(page)).toContainText('已恢复登录前的工作区')
+  await expect(restoration(page)).toContainText('已为你找回登录前的')
 })
 
 test('a restoration retry retains the original before-price after background refresh', async ({ page }) => {
@@ -481,11 +485,11 @@ test('a restoration retry retains the original before-price after background ref
     else await route.continue()
   })
   await signIn(page, credentials)
-  await expect(restoration(page)).toContainText('重验暂不可用')
+  await expect(restoration(page)).toContainText('暂时没能同步最新价格和兼容检测结果')
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect.poll(async () => JSON.parse((await page.evaluate(key => sessionStorage.getItem(key), SEEN))!).items[0].amount)
     .toBe('1600.00')
-  await restoration(page).getByRole('button', { name: '重试登录后重验' }).click()
+  await restoration(page).getByRole('button', { name: '重试同步配置' }).click()
   await expect(restoration(page)).toContainText('CPU参考价由 ¥1,499.00 变为 ¥1,600.00')
 })
 
@@ -497,7 +501,7 @@ test('leaving login through history clears its origin before a storefront login'
   await expect(page).toHaveURL(/#diy$/)
   await page.getByRole('link', { name: '商品浏览', exact: true }).click()
   await page.evaluate(() => { window.location.hash = 'login' })
-  const dialog = page.getByRole('dialog', { name: '统一登录' })
+  const dialog = page.getByRole('dialog', { name: '登录装机猫' })
   await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
   await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
   await dialog.getByRole('button', { name: '登录', exact: true }).click()
@@ -523,12 +527,12 @@ test('closing an in-flight login keeps the workspace when the server later succe
   })
   await signIn(page, credentials)
   await pending
-  await page.getByRole('dialog', { name: '统一登录' }).getByRole('button', { name: 'Close this dialog' }).click()
+  await page.getByRole('dialog', { name: '登录装机猫' }).getByRole('button', { name: 'Close this dialog' }).click()
   await expect(page).toHaveURL(/#diy$/)
   release()
   await expect(page.getByText(credentials.nickname)).toBeVisible()
   await expect(page).toHaveURL(/#diy$/)
-  await expect(restoration(page)).toContainText('已恢复登录前的工作区')
+  await expect(restoration(page)).toContainText('已为你找回登录前的')
 })
 
 test('registering from the workspace preserves the same flow through login', async ({ page }) => {
@@ -543,13 +547,13 @@ test('registering from the workspace preserves the same flow through login', asy
   await registration.getByLabel('密码', { exact: true }).fill(PASSWORD)
   await registration.locator('input[name="confirmPassword"]').fill(PASSWORD)
   await registration.getByRole('button', { name: '创建账户', exact: true }).click()
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await expect(login).toContainText('注册成功，请登录。')
   await login.getByLabel('密码', { exact: true }).fill(PASSWORD)
   await login.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL(/#diy$/)
-  await expect(restoration(page)).toContainText('已恢复登录前的工作区')
-  await expect(configuration(page)).toContainText('已选择 1 / 8 项')
+  await expect(restoration(page)).toContainText('已为你找回登录前的')
+  await expect(configuration(page)).toContainText('已选 1 / 8 件配件')
 })
 
 test('restocked references report their recovered availability without claiming consistency', async ({ page }) => {
@@ -574,13 +578,13 @@ test('restocked references report their recovered availability without claiming 
     await dialog.getByLabel('用户名', { exact: true }).fill(credentials.username)
     await dialog.getByLabel('密码', { exact: true }).fill(credentials.password)
     await dialog.getByRole('button', { name: '登录', exact: true }).click()
-    await expect(restoration(page)).toContainText('已恢复登录前的工作区')
+    await expect(restoration(page)).toContainText('已为你找回登录前的')
     await expect(configuration(page).getByLabel('当前参考总价')).toHaveText('¥100.00')
     const after = await waitForSeenSnapshot(page, 1)
     expect(after.items[0].state).toBe('VALID')
     // Stock availability is deliberately outside the compatibility parameter fingerprint.
     expect(after.catalogVersion).toBe(before.catalogVersion)
     await expect(restoration(page)).toContainText('电源：商品状态由「暂时缺货」变为「可售」')
-    await expect(restoration(page)).not.toContainText('当前数据与登录前所见一致')
+    await expect(restoration(page)).not.toContainText('部分配件资料刚有更新')
   } finally { await retire(admin, fixture.path) }
 })

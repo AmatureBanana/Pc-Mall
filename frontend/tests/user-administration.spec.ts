@@ -6,7 +6,7 @@ async function write(request: APIRequestContext, path: string, data: unknown) {
 }
 async function login(page: Page, username: string, password: string) {
   await page.goto('/#login')
-  const form = page.getByRole('dialog', { name: '统一登录' })
+  const form = page.getByRole('dialog', { name: '登录装机猫' })
   await form.getByLabel('用户名', { exact: true }).fill(username)
   await form.getByLabel('密码', { exact: true }).fill(password)
   await form.getByRole('button', { name: '登录', exact: true }).click()
@@ -59,7 +59,7 @@ test('administrator filters, views, disables and enables an ordinary user while 
     await owner.reload()
     await expect(owner.getByRole('main', { name: '个人中心' }).getByRole('alert')).toContainText('请重新登录')
     await login(owner, username, password)
-    await expect(owner.getByRole('dialog', { name: '统一登录' }).getByRole('alert')).toContainText('账户不可用')
+    await expect(owner.getByRole('dialog', { name: '登录装机猫' }).getByRole('alert')).toContainText('账户不可用')
     await page.screenshot({ path: '../.local/task-06-disabled.png', fullPage: true, animations: 'disabled' })
     await admin.getByRole('button', { name: '返回用户列表' }).click()
     await expect(admin.getByRole('row').filter({ hasText: username })).toHaveCount(0)

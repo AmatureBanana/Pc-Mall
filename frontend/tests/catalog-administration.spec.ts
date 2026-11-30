@@ -5,7 +5,7 @@ test('administrator creates a draft, sees duplicate SKU and publishing diagnosti
   if (!username || !password) throw new Error('Run with the isolated browser test administrator.')
   const sku = `WEB05-${Date.now()}`
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(username)
   await login.getByLabel('密码', { exact: true }).fill(password)
   await login.getByRole('button', { name: '登录', exact: true }).click()
@@ -53,7 +53,7 @@ test('motherboard combinations remain readable publicly and administration filte
   await page.locator('.product-card').filter({ hasText: 'B760M' }).getByRole('heading').getByRole('link').click()
   await expect(page.getByRole('dialog', { name: '商品详情' })).toContainText('M.2 2280 · PCIe · NVMe')
   await page.goto('/#login')
-  const login = page.getByRole('dialog', { name: '统一登录' })
+  const login = page.getByRole('dialog', { name: '登录装机猫' })
   await login.getByLabel('用户名', { exact: true }).fill(process.env.BROWSER_ADMIN_USERNAME!)
   await login.getByLabel('密码', { exact: true }).fill(process.env.BROWSER_ADMIN_PASSWORD!)
   await login.getByRole('button', { name: '登录', exact: true }).click()

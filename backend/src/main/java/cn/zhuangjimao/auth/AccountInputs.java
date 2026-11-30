@@ -16,7 +16,7 @@ final class AccountInputs {
                 || password.codePointCount(0, password.length()) > 64
                 || password.getBytes(StandardCharsets.UTF_8).length > 72
                 || password.codePoints().anyMatch(c -> c >= 0xD800 && c <= 0xDFFF)) {
-            throw invalid("密码须为 8～64 个字符，且 UTF-8 编码不超过 72 字节。");
+            throw invalid("请输入 8～64 个有效字符。使用较多中文或表情符号时，请缩短密码后重试。");
         }
     }
 

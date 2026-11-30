@@ -88,7 +88,7 @@ function isCart(value: unknown): value is Cart {
 
 /** Rejects a malformed cart instead of rendering a partial amount as if it were the real total. */
 function parse(value: unknown): Cart {
-  if (!isCart(value)) throw new Error('购物车数据格式异常，请稍后重试。')
+  if (!isCart(value)) throw new Error('购物车暂时无法加载，请稍后重试。')
   return value
 }
 
@@ -249,9 +249,9 @@ async function add(productId: number, quantity = 1): Promise<boolean> {
       // (for example stale CSRF) says nothing about an earlier unknown result, so retain its key.
       const refused = cause instanceof AuthError && cause.status >= 400 && cause.status < 500
       if (refused && !retry) uncertainAdds.delete(binding)
+      const retryMessage = '加购状态暂未同步，请再点一次「加入购物车」确认，商品只会添加一次。'
       const feedback = refused && (!retry || cause.status === 401) ? cause : new Error(refused
-        ? `${cause.message}首次加购结果仍未确认，请再次点击加入购物车重试同一次操作。`
-        : '加入购物车结果暂未确认，请再次点击加入购物车重试同一次操作。')
+        ? cause.message + retryMessage : retryMessage)
       failure(request, feedback, '加入购物车失败，请重试。')
       return false
     } finally { attempt.inflight = null }
@@ -368,10 +368,10 @@ async function checkoutPreview(itemIds: number[], configurationIds: number[], qu
       || !sameIds(value.items, itemIds) || !sameIds(value.configurations, configurationIds)
       || !Array.isArray(value.skuDemand) || !value.skuDemand.every(row => row && Number.isSafeInteger(row.productId)
         && row.productId > 0 && Number.isSafeInteger(row.quantity) && row.quantity > 0)) {
-      throw new Error('预结算数据格式异常，尚未确认报价，请重试。')
+      throw new Error('暂时无法确认订单报价，请重试。')
     }
     return value
-  } catch (cause) { failure(request, cause, '预结算失败，请重新核验。'); return null }
+  } catch (cause) { failure(request, cause, '暂时无法结算，请重试。'); return null }
 }
 
 const count = computed(() => cart.value
@@ -403,7 +403,7 @@ function parseOrder(value: unknown): Order {
     || new Set(result.configurations.map(group => group.id)).size !== result.configurations.length
     || result.items.some(item => item.configurationId !== null && !result.configurations.some(group => group.id === item.configurationId))
     || !result.configurations.every(group => validConfigurationMembers(result.items.filter(item => item.configurationId === group.id)))) {
-    throw new Error('订单数据格式异常，请重试核对结果。')
+    throw new Error('订单暂时无法显示，请重试查看结果。')
   }
   return result
 }
@@ -436,7 +436,7 @@ async function createOrder(quote?: CheckoutPreview): Promise<boolean> {
     const resolved = refused && ['CART_CONFLICT', 'PRICE_CONFIRMATION_REQUIRED', 'CART_SELECTION_INVALID', 'CART_ITEM_NOT_FOUND'].includes(cause.code ?? '')
     if (refused && (!retry || resolved)) orderAttempt.value = null
     else attempt.uncertain = true
-    failure(request, refused && (!retry || resolved) ? cause : new Error('下单结果暂未确认，请点击“重试确认上次下单”，使用原请求核对同一笔订单。'), '下单失败，请重新核验报价。')
+    failure(request, refused && (!retry || resolved) ? cause : new Error('下单结果暂未同步，请点击「重试确认上次下单」查看这笔订单。'), '下单失败，请重新确认报价。')
     return false
   } finally { if (current(request)) orderBusy.value = false }
 }
@@ -446,7 +446,7 @@ async function loadOrder(number: string): Promise<void> {
   order.value = null
   try {
     const result = parseOrder(await request(`/api/orders/${encodeURIComponent(number)}`, { signal: operation.signal }))
-    if (result.orderNumber !== number) throw new Error('订单数据不匹配，请重试核对结果。')
+    if (result.orderNumber !== number) throw new Error('暂时无法显示这笔订单，请重试。')
     if (current(operation) && operation.order === latestAction) order.value = result
   } catch (cause) { failure(operation, cause, '订单暂时无法读取，请重试。') }
 }
@@ -463,7 +463,7 @@ async function loadOrders(page = 1, filters: OrderFilters = {}): Promise<void> {
     if (!result || !Array.isArray(result.items) || !result.items.every(isOrderSummary) || result.items.length > pageSize
       || result.page !== page || result.pageSize !== pageSize || !Number.isSafeInteger(result.total) || result.total < 0
       || !result.counts || !['ALL', ...Object.keys(orderStates)].every(key => Number.isSafeInteger(result.counts[key as keyof OrderHistory['counts']]) && result.counts[key as keyof OrderHistory['counts']] >= 0)) {
-      throw new Error('订单列表格式异常，请重试。')
+      throw new Error('暂时无法显示订单列表，请重试。')
     }
     result.items.forEach(parseOrder)
     if (current(operation) && operation.order === latestAction) orderHistory.value = result
@@ -477,7 +477,7 @@ async function payOrder(number: string): Promise<boolean> {
   paymentBusy.value = true
   try {
     const result = parseOrder(await write(`/api/orders/${encodeURIComponent(number)}/pay`, {}, 'POST', operation.signal))
-    if (result.orderNumber !== number || result.status !== 'PAID' || result.paidAt === null) throw new Error('支付结果格式异常。')
+    if (result.orderNumber !== number || result.status !== 'PAID' || result.paidAt === null) throw new Error('支付结果暂未同步，请刷新订单查看。')
     if (!current(operation) || operation.order !== latestAction) return false
     order.value = result
     return true
@@ -494,7 +494,7 @@ async function cancelOrder(number: string): Promise<boolean> {
   cancellationBusy.value = true
   try {
     const result = parseOrder(await write(`/api/orders/${encodeURIComponent(number)}/cancel`, {}, 'POST', operation.signal))
-    if (result.orderNumber !== number || result.status !== 'CANCELLED') throw new Error('取消结果格式异常。')
+    if (result.orderNumber !== number || result.status !== 'CANCELLED') throw new Error('取消结果暂未同步，请刷新订单查看。')
     if (!current(operation) || operation.order !== latestAction) return false
     order.value = result
     return true

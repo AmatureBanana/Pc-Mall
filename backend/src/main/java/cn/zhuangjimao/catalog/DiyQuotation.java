@@ -41,7 +41,7 @@ class DiyQuotation {
             int quantity = category == HardwareCategory.MEMORY ? memoryQuantity : 1;
             Product product = products.findById(id);
             String state = "VALID";
-            String message = category == HardwareCategory.MEMORY ? quantity + " 根内存" : "一个销售单位";
+            String message = category == HardwareCategory.MEMORY ? quantity + " 根内存" : "1 件";
             if (product == null) { state = "NOT_FOUND"; message = "商品不存在，请移除或替换。"; }
             else if (!category.name().equals(product.category())) { state = "CATEGORY_MISMATCH"; message = "商品类别不匹配，请替换。"; }
             else if (!"ON_SALE".equals(product.status())) { state = "OFF_SALE"; message = "商品已下架，请替换。"; }

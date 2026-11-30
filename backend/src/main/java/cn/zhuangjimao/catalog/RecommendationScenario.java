@@ -39,13 +39,13 @@ enum RecommendationScenario {
 
     String minimumExplanation() {
         String graphics = requiresGpu() ? "，独显参考分至少 " + minimums.get(GPU) : "";
-        return "%s门槛：CPU 参考分至少 %d%s，内存至少 %d GB，SSD 至少 %d GB。"
+        return "已满足%s配置建议门槛：CPU 参考分至少 %d%s，内存至少 %d GB，固态硬盘至少 %d GB。"
                 .formatted(label, minimums.get(CPU), graphics, minimums.get(MEMORY), minimums.get(SSD));
     }
 
     String weightExplanation() {
-        String graphics = requiresGpu() ? " + 独显 × " + weights.get(GPU) + "%" : "";
-        return "%s总分 = CPU × %d%%%s + 内存容量分 × %d%% + SSD 容量分 × %d%%，满分 100。"
+        String graphics = requiresGpu() ? "、独显占 " + weights.get(GPU) + "%" : "";
+        return "按%s体验侧重打分：CPU 占 %d%%%s、内存容量分占 %d%%、固态硬盘容量分占 %d%%。"
                 .formatted(label, weights.get(CPU), graphics, weights.get(MEMORY), weights.get(SSD));
     }
 

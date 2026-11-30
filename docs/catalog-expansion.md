@@ -73,7 +73,7 @@ V43 下架 66 件在 V42 演示目录中只有估算分的在售商品，包括 
 
 ## V44 电源模组类型
 
-V44 按型号为 63 件演示电源补录模组类型，其中 50 件在售。当前这些型号均为全模组。后续录入可选择全模组、半模组或直出线。卡片按「额定功率 · 模组类型 · 电源板型」显示，模组类型可在详情中查看来源。管理员已录入的模组类型保留。
+V44 按型号为 63 件演示电源补录模组类型，其中 50 件在售。当前这些型号均为全模组。后续录入可选择全模组、半模组或直出线。卡片按「额定功率 · 模组类型 · 电源板型」显示，缺少这项资料时摘要显示「线材类型待补充」，模组类型可在详情中查看来源。管理员已录入的模组类型保留。
 
 - 海盗船的 RMe、RMx、RMx SHIFT、HXi、HXi SHIFT 及 SF 分别按产品型号和系列接线规格核对。 [海盗船系列对照](https://www.corsair.com/us/en/explorer/diy-builder/power-supply-units/explaining-the-corsair-psu-lineup/)
 - 海韵 CORE GX 和 FOCUS GX、联力 EDGE GOLD、德商德静界 Pure Power 13 M、Power Zone 2 和 Dark Power 14 按厂商产品资料核对。 [海韵 CORE GX](https://seasonic.com/core-gx-atx-3-2024/) · [联力 EDGE GOLD](https://lian-li.com/product/edge-gold/) · [德商德静界 Power Zone 2 及 Pure Power 13 M](https://www.bequiet.com/en/press/17208) · [Dark Power 14](https://www.bequiet.com/en/press/34045)

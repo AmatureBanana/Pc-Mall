@@ -118,7 +118,7 @@ export async function loadProduct(id: string, signal: AbortSignal): Promise<Prod
 }
 export function formatParameter(parameter: ProductParameter): string {
   const value = parameter.value
-  if (value === null) return '未核验'
+  if (value === null) return '暂无数据'
   if (typeof value === 'boolean') return value ? '有' : '无'
   return `${Array.isArray(value) ? value.map(entry => typeof entry === 'string' ? entry : `${entry.formFactor} · ${entry.interface} · ${entry.protocol}`).join('、') || '无' : value}${parameter.unit ? ` ${parameter.unit}` : ''}`
 }

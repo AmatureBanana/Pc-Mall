@@ -218,6 +218,7 @@ test('SYS-T01 catalog: guest opens memory details and can reload the direct URL'
   await page.getByRole('link', { name: '金士顿 FURY Beast 16GB', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '商品详情' })
   await expect(dialog.getByRole('heading', { name: '金士顿 FURY Beast 16GB' })).toBeVisible()
+  await dialog.getByText('规格档案与数据来源', { exact: true }).click()
   await expect(dialog.getByText('KINGSTON-KF560C36BBE2-16', { exact: true })).toBeVisible()
   await expect(dialog.getByText('KF560C36BBE2-16', { exact: true })).toBeVisible()
   await expect(dialog.getByRole('row', { name: /^内存容量/ })).toContainText('16 GB')
