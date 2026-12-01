@@ -1,4 +1,5 @@
 import { categories, formatPrice, isProductIdentity, type ProductIdentity } from './catalog'
+import { scoringScenarios, type Scenario } from './sceneScoring'
 
 export const hardwareCategories = categories.filter(category => category.code !== 'ALL')
 export type HardwareCategory = typeof hardwareCategories[number]['code']
@@ -14,7 +15,7 @@ export const hardwareLabels: Record<HardwareCategory, string> = {
 export interface Selection { category: HardwareCategory; productId: number; source: 'DIY' | 'RECOMMENDATION' }
 export interface Workspace {
   version: 1; revision: number; selections: Selection[]; integratedGraphicsCpuId?: number; memoryQuantity?: number
-  manuallyEdited?: true; origin?: 'RECOMMENDATION'
+  origin?: 'RECOMMENDATION'
 }
 export const maxDiyMemoryQuantity = 4
 export interface QuoteItem {
@@ -26,13 +27,15 @@ export interface Quote {
   revision: number; items: QuoteItem[]; total: string | null; validSubtotal: string; compatibility: 'NOT_CHECKED'
   assessment?: DiyAssessment
 }
-const diyScenarios = ['BELOW_OFFICE', 'OFFICE', 'GAMING', 'CREATION'] as const
-export interface DiyAssessment {
-  score: string | null; weightedScore: string | null; scenario: typeof diyScenarios[number] | null
-  bottlenecks: string[]; missing: string[]
+const assessmentLevels = ['待补齐核心配件', '起步配置', '基础可用', '流畅推荐', '性能充沛'] as const
+interface DiySceneAssessment {
+  score: string; level: typeof assessmentLevels[number]; ready: boolean; advice: string | null
+  components: { cpu: string; gpu?: string; memory: string; ssd: string }
 }
-export const isManualWorkspace = (workspace: Workspace) => workspace.manuallyEdited === true
-  || workspace.selections.some(item => item.source === 'DIY')
+export interface DiyAssessment {
+  scoringVersion: 'unified-scene-v2'; estimated: boolean; estimatedParts: string[]; missingCoreParts: string[]
+  recommendedScene: Scenario | 'BELOW_OFFICE' | null; scenes: Record<Scenario, DiySceneAssessment>
+}
 export type RuleState = 'PASS' | 'FAIL' | 'UNKNOWN' | 'PENDING' | 'NOT_APPLICABLE'
 export interface RuleDetail { category: HardwareCategory; parameter: string; value: string | null }
 export interface RuleCheck {
@@ -74,7 +77,6 @@ export function restoreWorkspace(): { workspace: Workspace; warning: string } {
     const item = JSON.parse(raw)
     if (!item || item.version !== 1 || !Number.isSafeInteger(item.revision) || item.revision < 0
       || item.revision >= Number.MAX_SAFE_INTEGER || !Array.isArray(item.selections) || item.selections.length > 8
-      || item.manuallyEdited !== undefined && item.manuallyEdited !== true
       || item.origin !== undefined && item.origin !== 'RECOMMENDATION'
       || !item.selections.every((selection: Selection) => selection && isCategory(selection.category)
         && Number.isSafeInteger(selection.productId) && selection.productId > 0 && ['DIY', 'RECOMMENDATION'].includes(selection.source))
@@ -93,7 +95,6 @@ export function restoreWorkspace(): { workspace: Workspace; warning: string } {
       ...(item.memoryQuantity > 1 ? { memoryQuantity: item.memoryQuantity } : {}),
       ...(item.origin === 'RECOMMENDATION' || item.selections.some((selection: Selection) => selection.source === 'RECOMMENDATION')
         ? { origin: 'RECOMMENDATION' as const } : {}),
-      ...(item.manuallyEdited === true ? { manuallyEdited: true as const } : {}),
       ...(item.integratedGraphicsCpuId === undefined ? {} : { integratedGraphicsCpuId: item.integratedGraphicsCpuId }) }, warning: '' }
   } catch {
     return { workspace: emptyWorkspace(), warning: '暂时找不到上次的配置，可以重新挑选配件。' }
@@ -209,7 +210,7 @@ export async function loadQuote(workspace: Workspace, signal: AbortSignal, asses
   const query = new URLSearchParams({ revision: String(workspace.revision) })
   if (workspace.memoryQuantity !== undefined) query.set('memoryQuantity', String(workspace.memoryQuantity))
   workspace.selections.forEach(selection => query.set(selection.category, String(selection.productId)))
-  if (assessPerformance && workspace.selections.length + Number(Boolean(workspace.integratedGraphicsCpuId)) === 8) {
+  if (assessPerformance && workspace.selections.length > 0) {
     query.set('assessPerformance', '1')
     if (workspace.integratedGraphicsCpuId) query.set('integratedGraphicsCpuId', String(workspace.integratedGraphicsCpuId))
   }
@@ -235,12 +236,20 @@ export async function loadQuote(workspace: Workspace, signal: AbortSignal, asses
 }
 
 export function isDiyAssessment(assessment: DiyAssessment | undefined): assessment is DiyAssessment {
-  const isScore = (value: unknown): value is string => typeof value === 'string' && /^\d+(\.\d+)?$/.test(value) && Number(value) <= 100
-  return !!assessment && Array.isArray(assessment.bottlenecks) && assessment.bottlenecks.every(item => typeof item === 'string')
-    && Array.isArray(assessment.missing) && assessment.missing.every(item => typeof item === 'string')
-    && (assessment.weightedScore === null || isScore(assessment.weightedScore))
-    && (assessment.score === null ? assessment.scenario === null && assessment.missing.length > 0
-      : isScore(assessment.score) && assessment.scenario !== null && diyScenarios.includes(assessment.scenario))
+  const isScore = (value: unknown) => isMoney(value) && Number(value) <= 100
+  const isLabels = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string')
+  return assessment?.scoringVersion === 'unified-scene-v2' && typeof assessment.estimated === 'boolean'
+    && isLabels(assessment.estimatedParts) && isLabels(assessment.missingCoreParts)
+    && (assessment.recommendedScene === null || assessment.recommendedScene === 'BELOW_OFFICE'
+      || scoringScenarios.includes(assessment.recommendedScene))
+    && scoringScenarios.every(scenario => {
+      const scene = assessment.scenes?.[scenario]
+      const components = scene?.components
+      return !!scene && !!components && isScore(scene.score) && assessmentLevels.includes(scene.level)
+        && typeof scene.ready === 'boolean' && (scene.advice === null || typeof scene.advice === 'string')
+        && isScore(components.cpu) && isScore(components.memory) && isScore(components.ssd)
+        && (scenario === 'OFFICE' ? components.gpu === undefined : isScore(components.gpu))
+    })
 }
 
 /**

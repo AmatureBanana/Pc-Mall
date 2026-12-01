@@ -28,7 +28,7 @@ const scoreColor = computed(() => {
 <template>
   <div class="score-display" :class="{ 'score-display--compact': compact, 'score-display--bar': bar }">
     <small v-if="label">{{ label }}</small>
-    <strong v-if="score !== undefined" :style="{ color: scoreColor }">{{ score }} <span>/ {{ max }}{{ compact ? ' 分' : '' }}</span></strong>
+    <strong v-if="score !== undefined" :style="{ color: scoreColor }">{{ score }} <span>/ {{ max }}{{ compact && !bar ? ' 分' : '' }}</span></strong>
     <div v-if="bar && scorePercent !== undefined" class="score-display-track" role="meter" :aria-label="label"
       aria-valuemin="0" :aria-valuemax="max" :aria-valuenow="Number(score)">
       <div class="score-display-fill" :style="{ width: `${scorePercent}%`, backgroundColor: scoreColor }"/>
@@ -50,4 +50,7 @@ const scoreColor = computed(() => {
 .score-display--bar strong span { font-size: 13px; color: #536886; }
 .score-display-track { flex-basis: 100%; height: 10px; border-radius: 999px; background: #dfe5f0; overflow: hidden; }
 .score-display-fill { height: 100%; border-radius: inherit; }
+@media (prefers-reduced-motion: no-preference) {
+  .score-display-fill { transition: width 180ms ease, background-color 180ms ease; }
+}
 </style>

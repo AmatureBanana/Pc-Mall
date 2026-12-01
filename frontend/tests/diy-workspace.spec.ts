@@ -1,68 +1,99 @@
 import { expect, test } from '@playwright/test'
 
-test('DIY scene assessment starts when a recommended configuration is manually changed', async ({ page, request }) => {
-  const { data: products } = await (await request.get('/api/products')).json() as {
-    data: { id: number; category: string; sku: string }[]
-  }
-  const skus = ['INTEL-I5-14600KF', 'ASUS-TUF-B760M-PLUS-WIFI', 'NVIDIA-RTX4070SUPER-FE',
-    'KINGSTON-KF560C36BBE2-16', 'SAMSUNG-MZ-V9P1T0BW', 'CORSAIR-CP-9020295', 'DEEPCOOL-CC560', 'DEEPCOOL-AK400']
-  const selections = skus.map(sku => {
-    const product = products.find(item => item.sku === sku)!
-    return { category: product.category, productId: product.id, source: 'RECOMMENDATION' }
-  })
-  await page.addInitScript(saved => {
-    const key = 'pc-mall.diy.workspace.v1'
-    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, JSON.stringify(saved))
-  }, { version: 1, revision: 1, selections })
+test('DIY scores partial selections and keeps the three meters visible during compatibility conflicts', async ({ page }) => {
   await page.goto('/#diy')
-  await expect(page.getByRole('region', { name: '兼容分项诊断' })).toContainText('核心检测通过')
-  const performance = page.getByRole('region', { name: '性能评分', exact: true })
-  await expect(performance).toHaveCount(0)
+  const scores = page.getByRole('region', { name: '场景适配评分' })
+  const categories = page.getByRole('navigation', { name: 'DIY 硬件分类' })
+  const meter = (scene: string) => scores.getByRole('meter', { name: scene + '体验' })
+  const value = async (scene: string) => Number(await meter(scene).getAttribute('aria-valuenow'))
+  const select = async (category: string, name: string) => {
+    await categories.getByRole('button', { name: new RegExp('^' + category + ' ') }).click()
+    await page.getByRole('button', { name: '选择 ' + name, exact: true }).click()
+  }
 
-  const memory = page.getByRole('navigation', { name: 'DIY 硬件分类' }).getByRole('button', { name: /^内存 / })
-  await memory.click()
-  await page.getByRole('button', { name: '增加内存数量' }).click()
-  await expect(performance).toContainText('90.00 / 100')
-  await expect(page.getByRole('region', { name: '配置总览' }).locator('.diy-quote-meta + section'))
-    .toHaveAttribute('aria-label', '性能评分')
-  await expect(performance.getByRole('meter')).toHaveAttribute('aria-valuenow', '90')
-  await expect(performance.locator('.score-display strong')).toHaveCSS('font-size', '32px')
-  await expect(performance.locator('.score-display strong')).toHaveCSS('color', 'rgb(232, 68, 25)')
-  await expect(performance).toContainText('推荐创作、游戏、办公')
+  await expect(scores).toContainText('选择 CPU、显卡、内存或硬盘')
+  await expect(scores.getByRole('meter')).toHaveCount(0)
+  await select('CPU', 'Intel Core i5-14600KF')
+  await expect(scores.getByRole('meter')).toHaveCount(3)
+  await expect(scores).toContainText('补齐显卡、内存、硬盘')
+  const cpuOnly = await value('办公')
+  expect(cpuOnly).toBeGreaterThan(0)
+
+  await select('内存', '金士顿 FURY Beast 16GB')
+  await expect(scores).toContainText('补齐显卡、硬盘')
+  const withMemory = await value('办公')
+  expect(withMemory - cpuOnly).toBeCloseTo(24, 2)
+
+  await select('硬盘', '三星 990 PRO 1TB')
+  await expect(scores).toContainText('补齐显卡后可查看完整评分')
+  const withStorage = await value('办公')
+  expect(withStorage - withMemory).toBeCloseTo(20, 2)
+  const withoutGpu = await value('游戏')
+
+  await select('显卡', 'NVIDIA GeForce RTX 4070 SUPER')
+  await expect.poll(() => value('游戏')).toBeGreaterThan(withoutGpu + 20)
+  const oneModuleCreation = await value('创作')
+  await select('主板', '华硕 TUF B760M-PLUS WIFI')
+  await categories.getByRole('button', { name: /^内存 / }).click()
+  const twoModuleQuote = (url: URL) => url.pathname === '/api/diy/quote' && url.searchParams.get('memoryQuantity') === '2'
+  let release!: () => void
+  const pendingQuote = new Promise<void>(resolve => { release = resolve })
+  await page.route(twoModuleQuote, async route => {
+    await pendingQuote
+    await route.continue()
+  }, { times: 1 })
+  try {
+    await page.getByRole('button', { name: '增加内存数量' }).click()
+    await expect(scores).toHaveAttribute('aria-busy', 'true')
+    await expect(scores).toContainText('正在更新体验分')
+    expect(await value('创作')).toBe(oneModuleCreation)
+  } finally {
+    release()
+  }
+  await expect.poll(() => value('办公')).toBeCloseTo(withStorage + 6, 2)
+  await expect.poll(() => value('创作')).toBeCloseTo(oneModuleCreation + 4, 2)
   await page.getByRole('button', { name: '减少内存数量' }).click()
-  await expect(performance).toContainText('70.00 / 100')
-  await expect(performance.locator('.score-display strong')).toHaveCSS('color', 'rgb(255, 128, 0)')
-  await expect(performance).toContainText('当前主要短板：内存容量')
-  await page.reload()
-  await expect(performance).toContainText('推荐游戏、办公')
-
-  const quote = (url: URL) => url.pathname === '/api/diy/quote' && url.searchParams.has('assessPerformance')
-  await page.route(quote, async route => {
-    const response = await route.fetch()
-    const body = await response.json()
-    body.data.assessment = { score: null, weightedScore: null, scenario: null, bottlenecks: [], missing: ['CPU 单核'] }
-    await route.fulfill({ response, json: body })
-  })
-  await page.reload()
-  await expect(performance).toContainText('补齐这些规格后即可评分：CPU 单核')
-  await expect(performance).not.toContainText('/ 100')
-  await page.unroute(quote)
+  await expect.poll(() => value('创作')).toBeCloseTo(oneModuleCreation, 2)
 
   await page.route('**/api/compatibility/check', route => route.fulfill({ status: 503, json: { data: { status: 'ERROR' } } }))
   await page.reload()
-  await expect(performance).toContainText('评分需当前配置可售且通过兼容性检查')
-  await expect(performance).not.toContainText('/ 100')
+  const compatibility = page.getByRole('region', { name: '兼容分项诊断' })
+  await expect(compatibility).toContainText('检测暂不可用')
+  await expect(scores.getByRole('meter')).toHaveCount(3)
   await page.unroute('**/api/compatibility/check')
 
-  await page.getByRole('button', { name: '选择 AMD Ryzen 7 7800X3D', exact: true }).click()
-  await expect(page.getByRole('region', { name: '兼容分项诊断' })).toContainText('发现冲突')
-  await expect(performance).toContainText('评分需当前配置可售且通过兼容性检查')
-  await expect(performance).not.toContainText('/ 100')
+  await select('CPU', 'AMD Ryzen 7 7800X3D')
+  await expect(compatibility).toContainText('发现冲突')
+  await expect(scores).toContainText('当前配件存在兼容冲突，请先按下方建议调整后再购买')
+  await expect(scores.getByRole('meter')).toHaveCount(3)
   await page.getByRole('button', { name: '移除 显卡', exact: true }).click()
-  await expect(performance).toContainText('选齐配件后计算')
-  await expect(performance).not.toContainText('推荐游戏')
+  await expect(scores).toContainText('补齐显卡后可查看完整评分')
+  await expect(scores.getByRole('meter')).toHaveCount(3)
 })
 
+test('DIY displays the estimate notice and no upgrade advice for a full-score result', async ({ page }) => {
+  await page.route(url => url.pathname === '/api/diy/quote' && url.searchParams.has('assessPerformance'), async route => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.assessment = {
+      scoringVersion: 'unified-scene-v2', estimated: true, estimatedParts: ['显卡'], missingCoreParts: [],
+      recommendedScene: 'CREATION',
+      scenes: Object.fromEntries(['OFFICE', 'GAMING', 'CREATION'].map(scenario => [scenario, {
+        score: '100.00', level: '性能充沛', ready: true, advice: null,
+        components: { cpu: '100.00', memory: '100.00', ssd: '100.00', ...(scenario === 'OFFICE' ? {} : { gpu: '100.00' }) },
+      }])),
+    }
+    await route.fulfill({ response, json: body })
+  })
+  await page.goto('/#diy')
+  await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
+  const scores = page.getByRole('region', { name: '场景适配评分' })
+  await expect(scores.getByRole('meter')).toHaveCount(3)
+  await expect(scores.getByText('100.00 / 100', { exact: true })).toHaveCount(3)
+  await expect(scores).toContainText('性能充沛')
+  await expect(scores).toContainText('部分配件暂缺公开跑分，已结合规格估算参考分')
+  await expect(scores.locator('.diy-performance-advice')).toHaveCount(0)
+})
 test('editing a configuration automatically saves only this tab references and survives reload', async ({ page }) => {
   await page.goto('/#diy')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()

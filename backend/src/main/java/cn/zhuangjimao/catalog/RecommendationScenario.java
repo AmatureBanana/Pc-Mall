@@ -6,19 +6,21 @@ import java.util.Map;
 import static cn.zhuangjimao.catalog.HardwareCategory.*;
 
 enum RecommendationScenario {
-    OFFICE("办公", "office-v1", 25, 0, 8, 256, 50, 0, 30, 20),
-    GAMING("游戏", "gaming-v1", 35, 40, 16, 512, 30, 55, 10, 5),
-    CREATION("创作", "creation-v1", 35, 35, 16, 512, 35, 35, 20, 10);
+    OFFICE("办公", "office-v2", 25, 0, 8, 256, 50, 0, 30, 20, 60),
+    GAMING("游戏", "gaming-v2", 35, 40, 16, 512, 30, 55, 10, 5, 70),
+    CREATION("创作", "creation-v2", 35, 35, 16, 512, 35, 35, 20, 10, 30);
 
     final String label;
     final String version;
+    final int singleCoreWeight;
     private final Map<HardwareCategory, Integer> minimums;
     private final Map<HardwareCategory, Integer> weights;
 
     RecommendationScenario(String label, String version, int cpu, int gpu, int memory, int ssd,
-                           int cpuWeight, int gpuWeight, int memoryWeight, int ssdWeight) {
+                           int cpuWeight, int gpuWeight, int memoryWeight, int ssdWeight, int singleCoreWeight) {
         this.label = label;
         this.version = version;
+        this.singleCoreWeight = singleCoreWeight;
         minimums = Map.of(CPU, cpu, GPU, gpu, MEMORY, memory, SSD, ssd);
         weights = Map.of(CPU, cpuWeight, GPU, gpuWeight, MEMORY, memoryWeight, SSD, ssdWeight);
     }

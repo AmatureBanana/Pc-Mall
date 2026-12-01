@@ -70,7 +70,12 @@ for (const label of ['办公', '游戏', '创作']) {
       if (path === cartPath && request.method() === 'POST') posts.push(request.postDataJSON())
       if (['/api/diy/quote', '/api/compatibility/check'].includes(path)) rechecks.push(path)
     })
+    const scoreText = await plan.locator('.recommendation-score .score-display strong').innerText()
     await importRecommendation(page, plan)
+    const scores = page.getByRole('region', { name: '场景适配评分' })
+    const meter = page.getByRole('meter', { name: `${label}体验` })
+    const display = scores.locator('.score-display').filter({ has: meter }).locator('strong')
+    await expect(display).toHaveText(scoreText)
     let adjustedMemoryQuantity: number | undefined
     if (label === '游戏') {
       await expect(page.getByRole('button', { name: '转入购物车', exact: true })).toBeEnabled()
@@ -80,6 +85,9 @@ for (const label of ['办公', '游戏', '创作']) {
       await page.getByRole('button', { name: originalQuantity > 1 ? '减少内存数量' : '增加内存数量' }).click()
       adjustedMemoryQuantity = originalQuantity > 1 ? originalQuantity - 1 : originalQuantity + 1
       await expect(quantity).toHaveText(String(adjustedMemoryQuantity))
+      const delta = originalQuantity > 1 ? -2 : 2
+      await expect(display).toHaveText(`${(Number(scoreText.split('/')[0]) + delta).toFixed(2)} / 100`)
+      await expect(page.getByText('已切换为当前配置的报价与性能评估')).toHaveCount(0)
     }
     await openCartSignIn(page)
     if (label === '办公') await page.reload()
@@ -100,7 +108,14 @@ for (const label of ['办公', '游戏', '创作']) {
     expect(groups[0].origin).toBe('RECOMMENDATION')
     expect(groups[0].items.map((part: { productId: number }) => part.productId).sort()).toEqual(ids.sort())
     expect(await inventory()).toEqual(before)
-    await expect(page.getByRole('region', { name: '装机方案 1' })).toContainText('来源：智能推荐')
+    const cartGroup = page.getByRole('region', { name: '装机方案 1' })
+    await expect(cartGroup).toContainText('来源：智能推荐')
+    if (label === '办公') {
+      await cartGroup.getByRole('button', { name: '返回 DIY 编辑' }).click()
+      await expect(page).toHaveURL(/#diy$/)
+      await expect(scores.getByRole('meter')).toHaveCount(3)
+      await expect(display).toHaveText(scoreText)
+    }
   })
 }
 

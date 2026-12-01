@@ -27,9 +27,13 @@ final class CatalogScoreEstimate {
 
     private static ProductPerformanceTags.Tag scaled(JsonNode field, int fullScale, String label, String note, String referenceNote) {
         if (field == null) return null;
-        var score = field.path("value").decimalValue().multiply(BigDecimal.valueOf(100))
-                .divide(BigDecimal.valueOf(fullScale),1,RoundingMode.HALF_UP).min(BigDecimal.valueOf(100));
+        var score = scaledScore(field.path("value").decimalValue(), fullScale, 1);
         return estimate(field,score,label,note,referenceNote);
+    }
+
+    static BigDecimal scaledScore(BigDecimal value, int fullScale, int scale) {
+        return value.multiply(BigDecimal.valueOf(100)).divide(BigDecimal.valueOf(fullScale), scale, RoundingMode.HALF_UP)
+                .min(BigDecimal.valueOf(100).setScale(scale));
     }
 
     private static ProductPerformanceTags.Tag capacity(JsonNode field, boolean memory, String referenceNote) {

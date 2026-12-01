@@ -16,9 +16,13 @@ public final class RecommendationRules {
             default -> throw new IllegalArgumentException("仅内存与 SSD 使用容量分");
         };
         int[] scores = category == HardwareCategory.MEMORY ? new int[]{0, 50, 80, 100} : new int[]{0, 40, 75, 100};
+        return interpolate(gb, nodes, scores);
+    }
+
+    static BigDecimal interpolate(BigDecimal value, int[] nodes, int[] scores) {
         for (int i = 1; i < nodes.length; i++) {
-            if (gb.compareTo(BigDecimal.valueOf(nodes[i])) <= 0) {
-                return gb.subtract(BigDecimal.valueOf(nodes[i - 1])).multiply(BigDecimal.valueOf(scores[i] - scores[i - 1]))
+            if (value.compareTo(BigDecimal.valueOf(nodes[i])) <= 0) {
+                return value.subtract(BigDecimal.valueOf(nodes[i - 1])).multiply(BigDecimal.valueOf(scores[i] - scores[i - 1]))
                         .divide(BigDecimal.valueOf(nodes[i] - nodes[i - 1]), 6, RoundingMode.HALF_UP)
                         .add(BigDecimal.valueOf(scores[i - 1]));
             }

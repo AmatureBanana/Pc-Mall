@@ -1,5 +1,7 @@
 package cn.zhuangjimao.catalog;
 
+import cn.zhuangjimao.compatibility.CompatibilityService;
+import cn.zhuangjimao.compatibility.CompatibilityStatus;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
@@ -7,6 +9,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.EnumMap;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,7 +54,7 @@ class DiyWorkspaceTest {
     }
 
     @Test
-    void manualAssessmentUsesTheLowestMetricAndCountsBothMemoryModules() throws Exception {
+    void partialAndCompleteAssessmentsTrackCorePartsAndMemoryQuantity() throws Exception {
         long cpu = idForSku("INTEL-I5-14600K");
         long gpu = idForSku("NVIDIA-RTX4070SUPER-FE");
         String base = "revision=10&CPU=" + cpu + "&MOTHERBOARD=" + idForSku("ASUS-TUF-B760M-PLUS-WIFI")
@@ -60,21 +63,40 @@ class DiyWorkspaceTest {
                 + "&COOLER=" + idForSku("DEEPCOOL-AK400");
         String discrete = base + "&GPU=" + gpu;
         assertThat(read(discrete).has("assessment")).isFalse();
-        assertThat(read("revision=10&CPU=" + cpu + "&assessPerformance=1").has("assessment")).isFalse();
+        var partial = read("revision=10&CPU=" + cpu + "&assessPerformance=1").path("assessment");
+        assertThat(partial.path("scoringVersion").asText()).isEqualTo("unified-scene-v2");
+        assertThat(partial.path("missingCoreParts").toString()).isEqualTo("[\"显卡\",\"内存\",\"硬盘\"]");
+        assertThat(partial.path("recommendedScene").isNull()).isTrue();
+        for (var scenario : RecommendationScenario.values()) {
+            var score = partial.path("scenes").path(scenario.name());
+            assertThat(score.path("score").asDouble()).isPositive();
+            assertThat(score.path("ready").asBoolean()).isFalse();
+        }
 
-        var gaming = read(discrete + "&assessPerformance=1").path("assessment");
-        assertThat(gaming.path("scenario").asText()).isEqualTo("GAMING");
-        assertThat(gaming.path("score").asText()).isEqualTo("70.000000");
-        assertThat(gaming.path("bottlenecks").get(0).asText()).isEqualTo("内存容量");
-        assertThat(gaming.path("weightedScore").asDouble()).isGreaterThan(70).isLessThanOrEqualTo(100);
+        var withGpu = read("revision=10&CPU=" + cpu + "&GPU=" + gpu + "&assessPerformance=1").path("assessment");
+        assertThat(scene(withGpu, "GAMING").path("score").asDouble())
+                .isGreaterThan(scene(partial, "GAMING").path("score").asDouble() + 20);
 
-        var creation = read(discrete + "&assessPerformance=1&memoryQuantity=2").path("assessment");
-        assertThat(creation.path("scenario").asText()).isEqualTo("CREATION");
-        assertThat(creation.path("score").asText()).isEqualTo("90.000000");
+        var oneModule = read(discrete + "&assessPerformance=1").path("assessment");
+        var twoModules = read(discrete + "&assessPerformance=1&memoryQuantity=2").path("assessment");
+        assertThat(oneModule.path("missingCoreParts").isEmpty()).isTrue();
+        for (var scenario : new String[]{"OFFICE", "CREATION"}) {
+            assertThat(scene(oneModule, scenario).path("components").path("memory").asText()).isEqualTo("80.00");
+            assertThat(scene(twoModules, scenario).path("components").path("memory").asText()).isEqualTo("100.00");
+            assertThat(scene(twoModules, scenario).path("score").asDouble())
+                    .isGreaterThan(scene(oneModule, scenario).path("score").asDouble());
+        }
 
         var office = read(base + "&assessPerformance=1&integratedGraphicsCpuId=" + cpu).path("assessment");
-        assertThat(office.path("scenario").asText()).isEqualTo("OFFICE");
-        assertThat(office.path("score").asText()).isEqualTo("40");
+        assertThat(scene(office, "OFFICE").path("score")).isEqualTo(scene(oneModule, "OFFICE").path("score"));
+        assertThat(scene(office, "OFFICE").path("components").has("gpu")).isFalse();
+        for (var scenario : new String[]{"GAMING", "CREATION"}) {
+            assertThat(scene(office, scenario).path("components").path("gpu").asText()).isEqualTo("25.00");
+            assertThat(scene(office, scenario).path("advice").asText()).contains("搭配独立显卡");
+        }
+        var officeWithoutGraphics = read(base + "&assessPerformance=1").path("assessment");
+        assertThat(scene(officeWithoutGraphics, "OFFICE").path("ready").asBoolean()).isTrue();
+        assertThat(scene(officeWithoutGraphics, "GAMING").path("ready").asBoolean()).isFalse();
         assertThat(ProductBrowserTest.get(app, "/api/diy/quote?" + discrete
                 + "&assessPerformance=1&integratedGraphicsCpuId=" + cpu).statusCode()).isEqualTo(400);
         assertThat(ProductBrowserTest.get(app, "/api/diy/quote?" + base
@@ -83,28 +105,78 @@ class DiyWorkspaceTest {
         long withoutIntegratedGraphics = idForSku("INTEL-I5-14600KF");
         var missing = read(base.replace("&CPU=" + cpu + "&", "&CPU=" + withoutIntegratedGraphics + "&")
                 + "&assessPerformance=1&integratedGraphicsCpuId=" + withoutIntegratedGraphics).path("assessment");
-        assertThat(missing.path("score").isNull()).isTrue();
-        assertThat(missing.path("missing").get(0).asText()).isEqualTo("显卡性能");
+        assertThat(missing.path("missingCoreParts").get(0).asText()).isEqualTo("显卡");
+        assertThat(scene(missing, "GAMING").path("components").path("gpu").asText()).isEqualTo("0.00");
 
         var db = app.getBean(JdbcTemplate.class);
         String original = db.queryForObject("SELECT parameters FROM product_specifications WHERE product_id=?", String.class, cpu);
+        String originalReference = db.queryForObject("SELECT reference_data FROM product_performance WHERE product_id=?", String.class, cpu);
         long incompatibleCpu = idForSku("AMD-R7-7800X3D");
         var incompatible = read(discrete.replace("&CPU=" + cpu + "&", "&CPU=" + incompatibleCpu + "&") + "&assessPerformance=1");
         assertThat(incompatible.path("total").isTextual()).isTrue();
-        assertThat(incompatible.has("assessment")).isFalse();
+        assertThat(scene(incompatible.path("assessment"), "OFFICE").path("score").asDouble()).isPositive();
+        var selections = new EnumMap<HardwareCategory, Long>(HardwareCategory.class);
+        for (var item : incompatible.path("items")) {
+            selections.put(HardwareCategory.valueOf(item.path("category").asText()), item.path("productId").asLong());
+        }
+        assertThat(app.getBean(CompatibilityService.class).check(10, selections, null, 1).status())
+                .isEqualTo(CompatibilityStatus.INCOMPATIBLE);
         try {
             var withoutSingleCore = json.createArrayNode();
             for (var parameter : json.readTree(original)) {
                 if (!parameter.path("code").asText().equals("geekbench7SingleCore")) withoutSingleCore.add(parameter);
             }
             db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", withoutSingleCore.toString(), cpu);
-            var unscored = read(discrete + "&assessPerformance=1").path("assessment");
-            assertThat(unscored.path("score").isNull()).isTrue();
-            assertThat(unscored.path("scenario").isNull()).isTrue();
-            assertThat(unscored.path("missing").get(0).asText()).isEqualTo("CPU 单核");
-        } finally { db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", original, cpu); }
+            var blenderFallback = read(discrete + "&assessPerformance=1").path("assessment");
+            assertThat(blenderFallback.path("estimated").asBoolean()).isFalse();
+            assertThat(scene(blenderFallback, "OFFICE").path("components").path("cpu"))
+                    .isEqualTo(scene(blenderFallback, "GAMING").path("components").path("cpu"));
+
+            db.update("UPDATE product_performance SET reference_data=JSON_SET(reference_data,'$.valid',false) WHERE product_id=?", cpu);
+            var estimated = read(discrete + "&assessPerformance=1").path("assessment");
+            assertThat(estimated.path("estimated").asBoolean()).isTrue();
+            assertThat(estimated.path("estimatedParts").get(0).asText()).isEqualTo("CPU");
+            assertThat(scene(estimated, "OFFICE").path("components").path("cpu").asText()).isEqualTo("43.75");
+        } finally {
+            db.update("UPDATE product_performance SET reference_data=? WHERE product_id=?", originalReference, cpu);
+            db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", original, cpu);
+        }
     }
 
+    private static JsonNode scene(JsonNode assessment, String scenario) {
+        return assessment.path("scenes").path(scenario);
+    }
+
+    @Test
+    void fullScoreHasNoUpgradeAdvice() throws Exception {
+        long cpu = idForSku("INTEL-I5-14600K");
+        long gpu = idForSku("NVIDIA-RTX4070SUPER-FE");
+        var db = app.getBean(JdbcTemplate.class);
+        String cpuSpec = db.queryForObject("SELECT parameters FROM product_specifications WHERE product_id=?", String.class, cpu);
+        String gpuReference = db.queryForObject("SELECT reference_data FROM product_performance WHERE product_id=?", String.class, gpu);
+        try {
+            var parameters = json.readTree(cpuSpec);
+            for (var field : parameters) {
+                var code = field.path("code").asText();
+                if (code.equals("geekbench7SingleCore")) ((com.fasterxml.jackson.databind.node.ObjectNode) field).put("value", 3200);
+                if (code.equals("geekbench7MultiCore")) ((com.fasterxml.jackson.databind.node.ObjectNode) field).put("value", 25000);
+            }
+            db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", parameters.toString(), cpu);
+            db.update("UPDATE product_performance SET reference_data=JSON_SET(reference_data,'$.rawScore','8000') WHERE product_id=?", gpu);
+            var assessment = read("revision=13&assessPerformance=1&CPU=" + cpu + "&GPU=" + gpu
+                    + "&MEMORY=" + ProductBrowserTest.memoryModuleId(app) + "&memoryQuantity=2&SSD=" + idForSku("SAMSUNG-MZ-V9P1T0BW"))
+                    .path("assessment");
+            for (var scenario : RecommendationScenario.values()) {
+                var score = scene(assessment, scenario.name());
+                assertThat(score.path("score").asText()).isEqualTo("100.00");
+                assertThat(score.path("level").asText()).isEqualTo("性能充沛");
+                assertThat(score.path("advice").isNull()).isTrue();
+            }
+        } finally {
+            db.update("UPDATE product_performance SET reference_data=? WHERE product_id=?", gpuReference, gpu);
+            db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", cpuSpec, cpu);
+        }
+    }
     @Test
     void rejectsDuplicateCategoriesQuantitiesClientPricesAndInvalidReferences() throws Exception {
         for (String query : new String[]{"", "revision=-1", "revision=1&CPU=1&CPU=2", "revision=1&ALL=1",

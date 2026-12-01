@@ -5,8 +5,8 @@ import ScoreDisplay from './ScoreDisplay.vue'
 import { quickBudgets } from './beginnerGuide'
 import { formatPrice } from './catalog'
 import { restoreWorkspace, type HardwareCategory } from './diy'
-import { recommend, queueRecommendation, recommendationScenarios, scoreComponents, scoreLabels,
-  type Recommendation, type Scenario } from './recommendation'
+import { recommend, queueRecommendation, scoreComponents, scoreLabels, type Recommendation } from './recommendation'
+import { recommendationScenarios, type Scenario } from './sceneScoring'
 
 const props = defineProps<{ scenario: Scenario }>()
 const emit = defineEmits<{ 'start-diy': [] }>()
@@ -16,7 +16,7 @@ const busy = ref(false)
 const importing = ref(false)
 const error = ref('')
 const result = ref<Recommendation | null>(null)
-const scoringReasonCount = 3 // The API orders minimums, weights and price preference before the hardware highlights.
+const scoringReasonCount = 4 // The API lists scoring and price rules before the hardware highlights.
 function recommendedPart(category: HardwareCategory) {
   const plan = result.value
   return plan?.status === 'SUCCESS' ? plan.items.find(item => item.category === category)?.product : undefined
@@ -124,7 +124,8 @@ async function transfer() {
           <li v-for="component in weightedComponents" :key="component">
             {{ scoreLabels[component] }} {{ Number(result.scores[component]).toFixed(2) }} × {{ result.weights[component] }}%
           </li>
-          <li>CPU 和独显采用 Blender 渲染参考分，内存和固态硬盘按容量评分。</li>
+          <li>办公和游戏的 CPU 分侧重单核响应，创作侧重多核渲染与导出能力。</li>
+          <li>独显采用 Blender 渲染参考分，内存和固态硬盘按容量评分。推荐与 DIY 使用同一套评分规则。</li>
           <li>当前已完成 9 项核心硬件兼容检测。装机前建议另行确认主板 BIOS 版本、超频设置及实机散热表现。</li>
         </ul>
       </details>

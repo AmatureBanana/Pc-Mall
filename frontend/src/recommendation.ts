@@ -1,13 +1,8 @@
 import { AuthError, write } from './auth'
 import { isProductIdentity } from './catalog'
 import { isCompatibility, type QuoteItem, type Compatibility, type Workspace } from './diy'
+import { recommendationScenarios, type Scenario } from './sceneScoring'
 
-export const recommendationScenarios = {
-  OFFICE: { label: '办公', version: 'office-v1' },
-  GAMING: { label: '游戏', version: 'gaming-v1' },
-  CREATION: { label: '创作', version: 'creation-v1' },
-} as const
-export type Scenario = keyof typeof recommendationScenarios
 export const scoreLabels = { cpu: 'CPU', gpu: '独显', memory: '内存', ssd: 'SSD' }
 export const scoreComponents = Object.keys(scoreLabels) as (keyof typeof scoreLabels)[]
 

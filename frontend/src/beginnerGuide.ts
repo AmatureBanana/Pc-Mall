@@ -1,5 +1,5 @@
 import type { HardwareCategory } from './diy'
-import type { Scenario } from './recommendation'
+import type { Scenario } from './sceneScoring'
 
 export const hardwareBasics = [
   ['CPU', '电脑的大脑，负责计算和处理指令。'],
@@ -54,9 +54,9 @@ export const parameterGlossary: Partial<Record<string, string>> = {
   blender: '用于比较 CPU 或显卡的渲染算力，分数越高，代表这项渲染任务的参考表现越强。',
 }
 
-export const performanceTips = {
-  BELOW_OFFICE: '基础入门配置，适合轻度浏览网页和处理文档。',
-  OFFICE: '适合日常办公、追剧和学习。想玩大型 3D 游戏，可以考虑升级独立显卡。',
-  GAMING: '适合主流游戏，也能轻松应对日常办公。',
-  CREATION: '适合视频剪辑、3D 渲染、大型游戏和多任务办公。',
+export const performanceScenes = {
+  BELOW_OFFICE: '配置尚未达到推荐的办公档位',
+  OFFICE: '这套配置适合日常办公、影音和学习',
+  GAMING: '这套配置适合主流游戏与日常办公',
+  CREATION: '这套配置适合视频剪辑、3D 渲染和多任务办公',
 }

@@ -55,7 +55,7 @@ test('recommendation scores interpolate between blue, orange and red', async ({ 
 })
 
 for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
-  test(`task22: ${label} recommends a real dedicated-GPU plan and keeps its score until a DIY edit`, async ({ page }) => {
+  test(`${label} recommendation matches the live DIY score and updates after removing the GPU`, async ({ page }) => {
     if (label === '创作') await page.setViewportSize({ width: 390, height: 844 })
     const dialog = await openScenario(page, label)
     await dialog.getByLabel('你的预算（元）').fill('20000')
@@ -75,26 +75,33 @@ for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
     const color = await recommendationScore.evaluate(element => getComputedStyle(element).color)
     await plan.getByRole('button', { name: '转入 DIY 调整' }).click()
     await expect(page).toHaveURL(/#diy$/)
-    const assessment = page.getByRole('region', { name: '性能评分', exact: true })
-    await expect(assessment).not.toContainText(`${label}评分`)
+    const assessment = page.getByRole('region', { name: '场景适配评分', exact: true })
     await expect(page.getByRole('region', { name: '配置总览' }).locator('.diy-quote-meta + section'))
-      .toHaveAttribute('aria-label', '性能评分')
-    await expect(assessment.locator('.score-display strong')).toHaveText(scoreText)
-    await expect(assessment.locator('.score-display strong')).toHaveCSS('color', color)
-    const meter = assessment.getByRole('meter', { name: '性能评分' })
+      .toHaveAttribute('aria-label', '场景适配评分')
+    await expect(assessment.getByRole('meter')).toHaveCount(3)
+    const meter = assessment.getByRole('meter', { name: `${label}体验` })
+    const display = assessment.locator('.score-display').filter({ has: page.getByRole('meter', { name: `${label}体验` }) }).locator('strong')
+    await expect(display).toHaveText(scoreText)
+    await expect(display).toHaveCSS('color', color)
     const points = Number(scoreText.split('/')[0])
     await expect(meter).toHaveAttribute('aria-valuenow', String(points))
     await expect(meter.locator('.score-display-fill')).toHaveCSS('background-color', color)
     const fillPercent = await meter.evaluate(track => track.firstElementChild!.getBoundingClientRect().width / track.getBoundingClientRect().width * 100)
     expect(fillPercent).toBeCloseTo(points, 1)
+    if (label === '创作') {
+      expect(await assessment.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    }
     await expect(page.getByRole('region', { name: '兼容分项诊断' })).toContainText('核心检测通过')
     const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('pc-mall.diy.workspace.v1')!))
     expect(saved.selections).toHaveLength(8)
     expect(saved.selections.every((item: { source: string }) => item.source === 'RECOMMENDATION')).toBe(true)
     expect(saved.integratedGraphicsCpuId).toBeUndefined()
     await page.getByRole('button', { name: '移除 显卡', exact: true }).click()
-    await expect(meter).toHaveCount(0)
-    await expect(assessment).toContainText('选齐配件后计算')
+    await expect(assessment).toContainText('补齐显卡后可查看完整评分')
+    await expect(meter).toBeVisible()
+    expect(Number(await meter.getAttribute('aria-valuenow'))).toBeLessThan(points)
+    await expect(page.getByText('已切换为当前配置的报价与性能评估')).toHaveCount(0)
   })
 }
 

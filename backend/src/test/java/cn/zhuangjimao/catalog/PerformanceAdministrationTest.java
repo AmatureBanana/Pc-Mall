@@ -67,14 +67,17 @@ class PerformanceAdministrationTest {
         assertThat(saved.statusCode()).as(saved.body()).isEqualTo(200);
     }
 
-    @Test void recommendationReadsTheUpdatedCpuScore() throws Exception {
+    @Test void recommendationReadsTheUpdatedBlenderScoreWhenGeekbenchIsUnavailable() throws Exception {
         long id = product("recommendation");
-        db.update("""
-                UPDATE product_specifications fixture
-                JOIN products p ON p.sku='INTEL-I5-14600K'
-                JOIN product_specifications seed ON seed.product_id=p.id
-                SET fixture.parameters=seed.parameters WHERE fixture.product_id=?
-                """, id);
+        var seed = db.queryForObject("""
+                SELECT s.parameters FROM product_specifications s JOIN products p ON p.id=s.product_id
+                WHERE p.sku='INTEL-I5-14600K'
+                """, String.class);
+        var parameters = json.createArrayNode();
+        for (var field : json.readTree(seed)) {
+            if (!field.path("code").asText().startsWith("geekbench7")) parameters.add(field);
+        }
+        db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", parameters.toString(), id);
         db.update("UPDATE products SET price=1599.00,stock=10 WHERE id=?", id);
         var otherCpus = db.queryForList("SELECT id,stock FROM products WHERE category='CPU' AND stock>0 AND id<>?", id);
         try {

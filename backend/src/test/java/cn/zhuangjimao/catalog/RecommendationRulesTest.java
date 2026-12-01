@@ -10,8 +10,50 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.*;
 import static cn.zhuangjimao.catalog.HardwareCategory.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RecommendationRulesTest {
+    @Test void cpuUsesScenarioWeightsAndRejectsInvalidReferencesInStrictMode() throws Exception {
+        var json = new ObjectMapper();
+        var references = mock(PerformanceReferences.class);
+        var scoring = new SceneScoring(null, references, json);
+        var cpu = new Product(1, "CPU-TEST", "CPU test", "CPU", "CPU", "Test", "Test CPU",
+                "", "", BigDecimal.ONE, 1, "", "", "ON_SALE", 0);
+        var singleCore = json.createArrayNode();
+        singleCore.addObject().put("code", "geekbench7SingleCore").put("value", 2400).put("unit", "分")
+                .put("sourceUrl", "https://example.com/cpu");
+        singleCore.addObject().put("code", "geekbench7MultiCore").put("value", 6500).put("unit", "分")
+                .put("sourceUrl", "https://example.com/cpu");
+        var multiCore = singleCore.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) multiCore.get(0)).put("value", 1800);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) multiCore.get(1)).put("value", 15000);
+        var expectedSingle = Map.of(RecommendationScenario.OFFICE, "61.000000",
+                RecommendationScenario.GAMING, "64.500000", RecommendationScenario.CREATION, "50.500000");
+        var expectedMulti = Map.of(RecommendationScenario.OFFICE, "54.000000",
+                RecommendationScenario.GAMING, "50.500000", RecommendationScenario.CREATION, "64.500000");
+
+        for (var scenario : RecommendationScenario.values()) {
+            var single = scoring.scorePart(scenario, CPU, cpu, singleCore, 1, true);
+            var multi = scoring.scorePart(scenario, CPU, cpu, multiCore, 1, true);
+            assertThat(single.score().toPlainString()).isEqualTo(expectedSingle.get(scenario));
+            assertThat(multi.score().toPlainString()).isEqualTo(expectedMulti.get(scenario));
+            assertThat(single.estimated()).isFalse();
+        }
+
+        var cores = json.createArrayNode();
+        cores.addObject().put("code", "cores").put("value", 8).put("unit", "核").put("sourceUrl", "https://example.com/cpu");
+        var office = RecommendationScenario.OFFICE;
+        assertThat(scoring.scorePart(office, CPU, cpu, cores, 1, true)).isNull();
+        for (var state : List.of("INVALID", "STALE")) {
+            when(references.read(cpu.id())).thenReturn(new PerformanceReferences.Score(state, null, "", null, "", null));
+            assertThat(scoring.scorePart(office, CPU, cpu, singleCore, 1, true)).isNull();
+        }
+        var estimated = scoring.scorePart(office, CPU, cpu, cores, 1, false);
+        assertThat(estimated.score()).isEqualByComparingTo("25");
+        assertThat(estimated.estimated()).isTrue();
+    }
+
     @Test void officeUsesCapacityNodesAndHundredPointWeightedScore() {
         assertThat(RecommendationRules.capacity(HardwareCategory.MEMORY, new BigDecimal("8"))).isEqualByComparingTo("50");
         assertThat(RecommendationRules.capacity(HardwareCategory.MEMORY, new BigDecimal("24"))).isEqualByComparingTo("90");

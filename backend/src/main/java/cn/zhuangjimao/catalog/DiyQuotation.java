@@ -1,6 +1,5 @@
 package cn.zhuangjimao.catalog;
 
-import cn.zhuangjimao.compatibility.CompatibilityService;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.stereotype.Service;
@@ -17,12 +16,10 @@ import java.util.Map;
 class DiyQuotation {
     private final ProductMapper products;
     private final DiyPerformance performance;
-    private final CompatibilityService compatibility;
 
-    DiyQuotation(ProductMapper products, DiyPerformance performance, CompatibilityService compatibility) {
+    DiyQuotation(ProductMapper products, DiyPerformance performance) {
         this.products = products;
         this.performance = performance;
-        this.compatibility = compatibility;
     }
 
     @Transactional(readOnly = true)
@@ -53,10 +50,6 @@ class DiyQuotation {
         }
         boolean valid = items.stream().allMatch(item -> item.state().equals("VALID"));
         var assessment = assessPerformance ? performance.assess(items, integrated) : null;
-        var integratedCpuId = integrated ? selections.get(HardwareCategory.CPU) : null;
-        if (assessment != null && assessment.score() != null
-                && !compatibility.check(revision, selections, integratedCpuId, memoryQuantity).corePassed())
-            assessment = null;
         var displayItems = items.stream().map(item -> item.product() == null ? item : new Item(
                 item.category(), item.productId(), item.quantity(), item.state(), item.message(),
                 CatalogBrandNames.localized(item.product()), item.amount())).toList();

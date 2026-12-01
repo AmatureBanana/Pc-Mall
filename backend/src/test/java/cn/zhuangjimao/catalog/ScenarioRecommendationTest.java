@@ -2,7 +2,6 @@ package cn.zhuangjimao.catalog;
 
 import cn.zhuangjimao.compatibility.CompatibilityService;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.ibatis.executor.Executor;
@@ -47,6 +46,7 @@ class ScenarioRecommendationTest {
             var result = json.readTree(response.body()).path("data");
             assertThat(result.path("scenario").asText()).isEqualTo(scenario);
             assertThat(result.path("status").asText()).isEqualTo("SUCCESS");
+            assertDiyScoreMatches(result);
             assertThat(result.path("compatibility").path("corePassed").asBoolean()).isTrue();
             assertThat(result.path("compatibility").path("complete").asBoolean()).isTrue();
             assertThat(result.path("items")).hasSize(8);
@@ -71,6 +71,7 @@ class ScenarioRecommendationTest {
         assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
         var result = json.readTree(response.body()).path("data");
         assertThat(result.path("status").asText()).isEqualTo("SUCCESS");
+        assertDiyScoreMatches(result);
         assertSaleableItemsAndPrice(result);
         var selections = new EnumMap<HardwareCategory, Long>(HardwareCategory.class);
         for (var item : result.path("items")) {
@@ -227,6 +228,26 @@ class ScenarioRecommendationTest {
     private void restoreParameters(List<Map<String, Object>> products) {
         for (var product : products)
             db.update("UPDATE product_specifications SET parameters=? WHERE product_id=?", product.get("parameters"), product.get("product_id"));
+    }
+
+    private void assertDiyScoreMatches(JsonNode recommendation) throws Exception {
+        var scenario = RecommendationScenario.valueOf(recommendation.path("scenario").asText());
+        assertThat(recommendation.path("scoringVersion").asText()).isEqualTo(scenario.version);
+        assertThat(recommendation.path("score").asText()).matches("[0-9]+\\.[0-9]{2}");
+        var query = new StringBuilder("/api/diy/quote?revision=0&assessPerformance=1&memoryQuantity=")
+                .append(recommendation.path("memoryQuantity").asInt());
+        for (var item : recommendation.path("items")) {
+            query.append('&').append(item.path("category").asText()).append('=').append(item.path("productId").asLong());
+        }
+        if (!recommendation.path("integratedGraphicsCpuId").isNull())
+            query.append("&integratedGraphicsCpuId=").append(recommendation.path("integratedGraphicsCpuId").asLong());
+        var response = ProductBrowserTest.get((org.springframework.context.ConfigurableApplicationContext) context, query.toString());
+        assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+        var assessment = json.readTree(response.body()).path("data").path("assessment");
+        var scene = assessment.path("scenes").path(scenario.name());
+        assertThat(assessment.path("estimated").asBoolean()).isFalse();
+        assertThat(scene.path("ready").asBoolean()).isTrue();
+        assertThat(scene.path("score")).isEqualTo(recommendation.path("score"));
     }
 
     private void assertSaleableItemsAndPrice(JsonNode result) {

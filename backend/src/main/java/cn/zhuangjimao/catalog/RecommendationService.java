@@ -5,7 +5,6 @@ import cn.zhuangjimao.compatibility.CompatibilityService;
 import cn.zhuangjimao.compatibility.CompatibilityStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -22,15 +21,15 @@ import static cn.zhuangjimao.catalog.HardwareParameters.sourcedSsdCapacity;
 @Service
 class RecommendationService {
     private final ProductMapper products;
-    private final PerformanceReferences references;
+    private final SceneScoring scoring;
     private final CompatibilityService compatibility;
     private final DiyQuotation quotation;
     private final ObjectMapper json;
 
-    RecommendationService(ProductMapper products, PerformanceReferences references, CompatibilityService compatibility,
+    RecommendationService(ProductMapper products, SceneScoring scoring, CompatibilityService compatibility,
                           DiyQuotation quotation, ObjectMapper json) {
         this.products = products;
-        this.references = references;
+        this.scoring = scoring;
         this.compatibility = compatibility;
         this.quotation = quotation;
         this.json = json;
@@ -61,21 +60,19 @@ class RecommendationService {
             boolean officeCpu = category == CPU && !scenario.requiresGpu();
             var graphics = officeCpu ? sourcedField(parameters, "integratedGraphics", CPU) : null;
             boolean integrated = graphics != null && graphics.path("value").asBoolean();
-            var value = scenarioValue(scenario, product, category, parameters);
-            if (value == null) {
-                missingData = true;
-                if (officeCpu && (graphics == null || integrated)) unknownOfficeGraphics = true;
-                continue;
-            }
             int maximum = category == MEMORY ? Math.min(DiyMemory.MAX_QUANTITY, product.stock()) : 1;
             for (int quantity = 1; quantity <= maximum; quantity++) {
-                var units = BigDecimal.valueOf(quantity);
-                var totalValue = value.multiply(units);
-                if (!scenario.meetsMinimum(category, totalValue)) continue;
+                var part = scoring.scorePart(scenario, category, product, parameters, quantity, true);
+                if (part == null) {
+                    missingData = true;
+                    if (officeCpu && (graphics == null || integrated)) unknownOfficeGraphics = true;
+                    break;
+                }
+                if (!scenario.meetsMinimum(category, part.eligibilityValue())) continue;
                 if (officeCpu && graphics == null) unknownOfficeGraphics = true;
-                var score = category == MEMORY || category == SSD ? RecommendationRules.capacity(category, totalValue) : totalValue;
                 pools.get(category).add(new RecommendationSearch.Candidate(category, product.id(), quantity,
-                        product.price().multiply(units), scenario.contribution(category, score), parameters, integrated, score));
+                        product.price().multiply(BigDecimal.valueOf(quantity)), scenario.contribution(category, part.score()),
+                        parameters, integrated, part.score()));
             }
         }
 
@@ -117,28 +114,17 @@ class RecommendationService {
                 .multiply(BigDecimal.valueOf(plan.memoryQuantity()));
         var storageCapacity = sourcedSsdCapacity(plan.parts().get(SSD).parameters());
         return new Result("SUCCESS", "已找到预算内的" + scenario.label + "方案。", scenario, scenario.version,
-                budget, quote.total(), budget.subtract(quote.total()), plan.utility(), scores, scenario.weights(), quote.items(),
+                budget, quote.total(), budget.subtract(quote.total()), SceneScoring.displayScore(plan.utility()), scores,
+                scenario.weights(), quote.items(),
                 plan.integratedGraphicsCpuId(), plan.memoryQuantity(), checks.get(plan), List.of(
                 scenario.minimumExplanation(), scenario.weightExplanation(),
+                "CPU 优先按 Geekbench 7 单核与多核成绩评分，缺少完整成绩时采用 Blender 渲染参考分。",
                 "在接近最高分（相差 1 分以内）的兼容方案中，优先选择更省预算的一套。",
                 plan.integratedGraphicsCpuId() != null
                         ? "日常办公使用 CPU 自带的核显，可以省下独立显卡的预算。"
                         : "这套方案搭配了独立显卡，可分担图形处理任务。",
                 "配有 %s GB 内存，方便同时运行多个程序。%s GB 固态硬盘用来存放系统、应用和文件。"
                         .formatted(memoryCapacity.stripTrailingZeros().toPlainString(), storageCapacity.stripTrailingZeros().toPlainString())));
-    }
-
-    private BigDecimal scenarioValue(RecommendationScenario scenario, Product product, HardwareCategory category,
-                                     JsonNode parameters) throws Exception {
-        if (category == CPU || category == GPU && scenario.requiresGpu()) {
-            var reference = references.read(product.id());
-            return reference != null && reference.state().equals("VALID") ? reference.score() : null;
-        }
-        return switch (category) {
-            case MEMORY -> sourcedNumber(parameters, MEMORY, "totalCapacity", "GB");
-            case SSD -> sourcedSsdCapacity(parameters);
-            default -> BigDecimal.ZERO;
-        };
     }
 
     private static Result explainFailure(RecommendationScenario scenario, BigDecimal budget,

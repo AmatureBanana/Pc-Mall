@@ -4,17 +4,18 @@ import { ElButton, ElDialog, ElEmpty, ElMessage, ElSkeleton } from 'element-plus
 import HardwareIcon from './HardwareIcon.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'
 import ScoreDisplay from './ScoreDisplay.vue'
-import { categoryTips, performanceTips, selectionOrder } from './beginnerGuide'
+import { categoryTips, performanceScenes, selectionOrder } from './beginnerGuide'
 import { formatPrice, formatParameter, imageFallback, loadProduct, loadProducts, motherboardPlatform } from './catalog'
 import { describeRestoration, hardwareCategories, hardwareDisplayOrder, hardwareLabels, isDiyAssessment,
-  isManualWorkspace, seenSnapshot, type HardwareCategory, type SeenSnapshot } from './diy'
+  seenSnapshot, type DiyAssessment, type HardwareCategory, type SeenSnapshot } from './diy'
 import { useCatalogRequest } from './useCatalogRequest'
 import { useProductFilters } from './useProductFilters'
 import { useDiyWorkspace } from './useDiyWorkspace'
 import { signedIn } from './auth'
 import { useCart } from './cart'
 import { beginWorkspaceSignIn } from './workspaceSession'
-import { takeRecommendation, recommendedWorkspace, type RecommendationPlan } from './recommendation'
+import { takeRecommendation, recommendedWorkspace } from './recommendation'
+import { recommendationScenarios, scoringScenarios } from './sceneScoring'
 
 const emit = defineEmits<{ 'session-expired': [] }>()
 const activeCategory = ref<HardwareCategory>('CPU')
@@ -51,48 +52,25 @@ watch([transferOpen, quote, check], ([open, currentQuote, currentCheck]) => {
 })
 const transferChanges = computed(() => transferBaseline.value && quote.value && check.value
   ? describeRestoration(transferBaseline.value, quote.value, check.value) : null)
-const showPerformance = computed(() => !editing.value && isManualWorkspace(workspace.value))
-const assessment = computed(() => {
+const hasCoreSelection = computed(() => workspace.value.selections.some(item =>
+  item.category === 'CPU' || item.category === 'GPU' || item.category === 'MEMORY' || item.category === 'SSD'))
+const updatingScores = computed(() => hasCoreSelection.value && quoteStatus.value === 'loading')
+const assessment = computed<DiyAssessment | null>(previous => {
+  if (updatingScores.value) return previous ?? null
   const result = quote.value?.assessment
-  return quoteStatus.value === 'ready' && quote.value?.revision === workspace.value.revision && quote.value.total !== null
-    && checkStatus.value === 'ready' && check.value?.revision === workspace.value.revision
-    && check.value.complete && check.value.corePassed && isDiyAssessment(result) ? result : null
+  return quoteStatus.value === 'ready' && quote.value?.revision === workspace.value.revision
+    && isDiyAssessment(result) ? result : null
 })
-const performanceScenes = {
-  BELOW_OFFICE: '尚未达到办公档', OFFICE: '推荐办公', GAMING: '推荐游戏、办公', CREATION: '推荐创作、游戏、办公',
-}
-function formatDiyScore(score: string) {
-  const [whole, decimal = ''] = score.split('.')
-  return `${whole}.${decimal.padEnd(2, '0').slice(0, 2)}`
-}
-const importedRecommendation = ref<RecommendationPlan | null>(null)
-const performanceScore = computed(() => {
-  if (importedRecommendation.value && quoteStatus.value === 'ready' && checkStatus.value === 'ready') {
-    return Number(importedRecommendation.value.score).toFixed(2)
-  }
-  return assessment.value?.score != null ? formatDiyScore(assessment.value.score) : undefined
-})
-const recommendationExpired = ref(false)
-function expireRecommendation() {
-  if (importedRecommendation.value) { importedRecommendation.value = null; recommendationExpired.value = true }
-}
-watch(() => workspace.value.revision, expireRecommendation, { flush: 'sync' })
-watch([quote, check], ([currentQuote, currentCheck]) => {
-  const original = importedRecommendation.value
-  if (!original) return
-  if (currentQuote && currentQuote.revision === workspace.value.revision
-    && (currentQuote.total !== original.total || currentQuote.items.some(item => {
-      const before = original.items.find(part => part.productId === item.productId)
-      return item.state !== 'VALID' || !before || item.product?.revision !== before.product?.revision
-    }))) expireRecommendation()
-  if (currentCheck && currentCheck.revision === workspace.value.revision
-    && (!currentCheck.corePassed || currentCheck.catalogVersion !== original.compatibility.catalogVersion)) expireRecommendation()
+const performanceAdvice = computed(() => {
+  const result = assessment.value
+  if (!result || !result.recommendedScene || result.missingCoreParts.length) return null
+  if (workspace.value.integratedGraphicsCpuId) return result.scenes.GAMING.advice ?? result.scenes.CREATION.advice
+  const scene = result.recommendedScene === 'BELOW_OFFICE' ? 'OFFICE' : result.recommendedScene
+  return result.scenes[scene].advice
 })
 onMounted(() => {
   const plan = takeRecommendation()
-  if (!plan) return
-  load(recommendedWorkspace(plan))
-  importedRecommendation.value = plan
+  if (plan) load(recommendedWorkspace(plan))
 })
 const { data: products, status, error, refresh } = useCatalogRequest(
   signal => loadProducts(signal, activeCategory.value, keyword.value), '候选商品')
@@ -389,24 +367,28 @@ onMounted(() => { void refresh() })
             <p v-if="quoteStatus === 'error'" class="diy-warning" role="alert">{{ quoteError }}</p>
             <div class="diy-quote-meta"><span>已选 {{ count }} / 8 件配件</span><button :disabled="quoteStatus === 'loading' || restoration.phase === 'running'" @click="refreshQuote(); refreshCheck()">{{ quoteStatus === 'error' ? '重试参考报价' : '刷新价格与库存' }}</button></div>
 
-            <section v-if="importedRecommendation || showPerformance" class="diy-performance" aria-label="性能评分" aria-live="polite">
-              <ScoreDisplay label="性能评分" :score="performanceScore" bar/>
-              <template v-if="!importedRecommendation && assessment?.scenario">
-                <p class="diy-performance-scenario">{{ performanceScenes[assessment.scenario] }}</p>
-                <p>{{ performanceTips[assessment.scenario] }}</p>
-                <p v-if="assessment.bottlenecks.length">当前主要短板：{{ assessment.bottlenecks.join('、') }}（升级这些配件可改善整体表现）</p>
-                <p v-if="assessment.weightedScore != null">同档参考分 {{ Number(assessment.weightedScore).toFixed(2) }} / 100</p>
+            <section class="diy-performance" aria-label="场景适配评分" aria-live="polite" :aria-busy="updatingScores">
+              <h3>场景适配评分</h3>
+              <template v-if="assessment">
+                <div v-for="scene in scoringScenarios" :key="scene" class="diy-scene-score">
+                  <ScoreDisplay :label="recommendationScenarios[scene].label + '体验'" :score="assessment.scenes[scene].score" compact bar/>
+                  <p class="diy-score-level">{{ assessment.scenes[scene].level }}</p>
+                </div>
+                <p v-if="updatingScores">正在更新体验分…</p>
+                <template v-else>
+                  <p v-if="assessment.missingCoreParts.length">已实时计入当前配件，补齐{{ assessment.missingCoreParts.join('、') }}后可查看完整评分</p>
+                  <p v-else-if="assessment.recommendedScene" class="diy-performance-scenario">{{ performanceScenes[assessment.recommendedScene] }}</p>
+                  <p v-if="performanceAdvice" class="diy-performance-advice">{{ performanceAdvice }}</p>
+                  <p v-if="assessment.estimated">部分配件暂缺公开跑分，已结合规格估算参考分</p>
+                  <p v-if="checkStatus === 'ready' && check?.revision === workspace.revision && conflicts.length" class="diy-performance-conflict">
+                    当前配件存在兼容冲突，请先按下方建议调整后再购买
+                  </p>
+                </template>
               </template>
-              <template v-else-if="performanceScore === undefined">
-                <p v-if="assessment">补齐这些规格后即可评分：{{ assessment.missing.join('、') }}</p>
-                <p v-else-if="count < 8">选齐配件后计算</p>
-                <p v-else-if="quoteStatus === 'loading' || checkStatus === 'loading'">正在评估…</p>
-                <p v-else-if="!check?.corePassed || quote?.total == null">评分需当前配置可售且通过兼容性检查</p>
-                <p v-else>评分暂不可用</p>
-              </template>
+              <p v-else-if="updatingScores">正在更新体验分…</p>
+              <p v-else-if="hasCoreSelection && quoteStatus === 'error'">评分暂不可用，请重试参考报价</p>
+              <p v-else>选择 CPU、显卡、内存或硬盘后，这里会实时显示办公 / 游戏 / 创作体验分</p>
             </section>
-            <p v-if="recommendationExpired" class="diy-warning" role="status">配件或商品信息有变动，已切换为当前配置的报价与性能评估。</p>
-
             <section class="diy-status-note" aria-label="兼容分项诊断" :aria-busy="checkStatus === 'loading'">
               <div class="revision-section-heading"><h3><HardwareIcon name="shield"/>兼容性检查</h3><span :class="'check-' + checkTone"><HardwareIcon :name="checkTone === 'pass' ? 'check' : 'alert'"/>{{ storyState }}</span></div>
               <p v-if="checkStatus === 'loading'" class="diy-check-note">正在检查配件能否搭配使用…</p>
@@ -527,7 +509,7 @@ onMounted(() => { void refresh() })
       </section>
       <dl class="transfer-total"><div><dt>参考总价</dt><dd>{{ quote?.total != null && quote.revision === workspace.revision && quoteStatus === 'ready' ? '¥' + formatPrice(quote.total) : '待核价' }}</dd></div></dl>
       <p class="transfer-intro">加入购物车时会再次确认最新价格、库存与配件搭配。</p>
-      <p v-if="workspace.origin && (recommendationExpired || restoredSummary?.changes.length || restoredSummary?.catalogChanged)"
+      <p v-if="workspace.origin && (restoredSummary?.changes.length || restoredSummary?.catalogChanged)"
         class="diy-warning" role="status">推荐后商品数据或配置已变化，请核对当前报价和兼容检测。</p>
       <ul v-if="workspace.origin && restoredSummary?.changes.length" class="restoration-changes" aria-label="登录后发现的商品变化">
         <li v-for="change in restoredSummary.changes" :key="change.category + change.kind">{{ change.message }}</li>
@@ -653,6 +635,10 @@ onMounted(() => { void refresh() })
 .diy-quote-meta button { border: 0; background: transparent; color: #4774b4; padding: 0; white-space: nowrap; font-size: inherit; }
 .diy-quote-meta button:disabled { color: #8799b6; }
 .diy-performance { padding: 12px 15px; border: 1px solid #d8e5f9; border-radius: 10px; background: #f6f8fc; color: #304b70; }
+.diy-performance h3 { margin: 0 0 8px; font-size: 15px; color: #101d36; }
+.diy-scene-score + .diy-scene-score { margin-top: 8px; }
+.diy-performance p.diy-score-level { margin-top: 2px; text-align: right; }
+.diy-performance p.diy-performance-conflict { color: #874b17; }
 .diy-performance p { margin: 5px 0 0; font-size: 12px; line-height: 1.6; color: #536886; }
 .diy-performance .diy-performance-scenario { font-weight: 700; color: #17457f; }
 .diy-status-note, .diy-suggestions { border: 1px solid #e0e7f5; border-radius: 11px; overflow: hidden; }
