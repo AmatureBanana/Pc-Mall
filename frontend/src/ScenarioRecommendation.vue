@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { ElButton, ElMessageBox } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
 import ScoreDisplay from './ScoreDisplay.vue'
 import { quickBudgets } from './beginnerGuide'
 import { formatPrice } from './catalog'
@@ -161,9 +162,4 @@ async function transfer() {
 .recommendation-reasons { margin-block: 20px; font-size: 13px; line-height: 1.9; }.recommendation-reasons summary { cursor: pointer; font-weight: 650; }.recommendation-reasons ul { padding-left: 20px; }
 .recommendation-reasons h3 { margin-bottom: 6px; }.recommendation-reasons ul { margin-top: 6px; }
 .recommendation-action { width: 100%; height: 44px; }
-@media (max-width: 500px) {
-  .recommendation-budget { align-items: stretch; flex-direction: column; }
-  .recommendation-score { padding: 14px; }
-  .recommendation-parts li { grid-template-columns: minmax(0, 1fr) 82px 72px; gap: 8px; }
-}
 </style>

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ElButton, ElEmpty, ElSkeleton } from 'element-plus'
 import { signedIn } from './auth'
 import { categoryName, formatPrice, imageFallback } from './catalog'
+import { formatDateTime } from './dateTime'
 import { cancellationReasons, orderStates, useCart, type Order } from './cart'
 import HardwareIcon from './HardwareIcon.vue'
 import OrderActionDialog from './OrderActionDialog.vue'
@@ -28,7 +29,7 @@ const tabs = [
 ] as const
 const lastPage = computed(() => Math.max(1, Math.ceil((orderHistory.value?.total ?? 0) / pageSize.value)))
 const pageButtons = computed(() => Array.from({ length: Math.min(lastPage.value, 5) }, (_, i) => Math.max(1, Math.min(page.value - 2, lastPage.value - 4)) + i))
-const time = (value: string) => new Date(value).toLocaleString('zh-CN', { hour12: false, timeZone: 'Asia/Shanghai' })
+const time = formatDateTime
 const categoryImage = (category: string) => `/images/${category === 'CPU' ? 'intel-cpu' : category === 'MOTHERBOARD' ? 'motherboard' : category.toLowerCase()}.svg`
 function refresh() {
   if (signedIn.value) void loadOrders(page.value, { pageSize: pageSize.value, status: state.value,
@@ -198,8 +199,6 @@ select { border: 1px solid #dce4f2; border-radius: 7px; padding: 8px 12px; backg
 .order-pagination select { margin-left: 8px; height: 36px; }
 .order-loading { padding: 35px 24px; }
 .login-link { color: var(--blue); }
-@media (max-width: 700px) { .order-group-summary { grid-template-columns: minmax(0,1fr); gap: 4px; } }
 @media (min-width: 1450px) { .order-card-body { grid-template-columns: minmax(0,1fr) 435px; } }
 @media (max-width: 1250px) { .order-card-body { grid-template-columns: minmax(0,1fr); gap: 9px; } .order-outcome { border-left: 0; border-top: 1px solid #edf1fa; padding: 14px 0 0; } .order-created { margin-left: 0; } .order-card-header { flex-wrap: wrap; gap: 8px; } .order-number { max-width: calc(100% - 110px); } .order-created { order: 4; flex-basis: 100%; padding-left: 26px; } }
-@media (max-width: 700px) { .order-tabs { padding: 8px; gap: 7px; } .order-tabs button { padding: 0 13px; height: 36px; font-size: 12px; } .order-filters { padding: 13px 10px; gap: 11px; } .order-search { width: 100%; } .order-state-select { flex: 1; } .order-state-select select { flex: 1; } .order-date-filter { order: 4; width: 100%; flex-wrap: wrap; } .date-range { flex: 1; } .date-range input { width: 100px; flex: 1; } .orders-refresh { margin-left: 0; } .order-list { padding-inline: 9px; } .order-card-body { padding: 10px; } .order-line { gap: 10px; flex-wrap: wrap; } .order-line > img { width: 65px; height: 58px; } .order-line h2 { font-size: 14px; } .order-line-price { padding-left: 75px; width: 100%; font-size: 13px; } .order-line-info > p { gap: 5px 10px; } .order-outcome { gap: 10px; } .order-amount strong { font-size: 19px; } .order-group-toggle { font-size: 13px; } .order-pagination { justify-content: center; gap: 5px; padding-inline: 8px; } .order-pagination > span { flex-basis: 100%; text-align: center; margin: 0 0 5px; } .order-group-parts li { flex-wrap: wrap; } }
 </style>

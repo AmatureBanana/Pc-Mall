@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test'
 
 test('task21: the default page is the DIY recommendation welcome screen', async ({ page }) => {
   const errors: string[] = []
+  const productRequests: string[] = []
   page.on('pageerror', error => errors.push(error.message))
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/products') productRequests.push(request.url())
+  })
   await page.goto('/')
   const welcome = page.getByRole('main', { name: 'DIY 装机推荐' })
   await expect(welcome.getByRole('heading', { name: 'DIY 电脑装机', exact: true })).toBeVisible()
@@ -12,6 +16,7 @@ test('task21: the default page is the DIY recommendation welcome screen', async 
   }
   await expect(page.getByRole('navigation', { name: '商城导航' }).getByRole('link', { name: 'DIY 装机' })).toHaveClass('active')
   await expect(page.getByRole('navigation', { name: '硬件分类', exact: true })).toHaveCount(0)
+  expect(productRequests).toEqual([])
   await page.reload()
   await expect(welcome).toBeVisible()
   await page.screenshot({ path: '../docs/evidence/task21-welcome-desktop.png', fullPage: true, animations: 'disabled' })
@@ -52,18 +57,4 @@ test('task21: catalog navigation, product details and global search still reach 
   await expect(page.getByRole('heading', { name: 'Intel Core i5-14600KF', exact: true })).toBeVisible()
   await page.getByRole('link', { name: '装机猫首页', exact: true }).first().click()
   await expect(page.getByRole('main', { name: 'DIY 装机推荐' })).toBeVisible()
-})
-
-test('task21: the mobile welcome screen and recommendation dialog fit the viewport', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/')
-  const welcome = page.getByRole('main', { name: 'DIY 装机推荐' })
-  await expect(welcome.getByRole('article')).toHaveCount(3)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: '../docs/evidence/task21-welcome-mobile.png', fullPage: true, animations: 'disabled' })
-  await welcome.getByRole('button', { name: '办公推荐 · 按预算推荐' }).click()
-  const dialog = page.getByRole('dialog', { name: '办公推荐' })
-  await expect(dialog).toBeInViewport()
-  const bounds = await dialog.boundingBox()
-  expect(bounds!.width).toBeLessThanOrEqual(390)
 })

@@ -56,7 +56,6 @@ test('recommendation scores interpolate between blue, orange and red', async ({ 
 
 for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
   test(`${label} recommendation matches the live DIY score and updates after removing the GPU`, async ({ page }) => {
-    if (label === '创作') await page.setViewportSize({ width: 390, height: 844 })
     const dialog = await openScenario(page, label)
     await dialog.getByLabel('你的预算（元）').fill('20000')
     await dialog.getByRole('button', { name: `生成${label}方案` }).click()
@@ -66,10 +65,6 @@ for (const [label, gpuWeight] of [['游戏', 55], ['创作', 35]] as const) {
     await expect(plan).toContainText(new RegExp(`独显 [0-9.]+ × ${gpuWeight}%`))
     await expect(plan.getByText(/已完成 9 项核心硬件兼容检测.*主板 BIOS 版本.*超频设置.*实机散热表现/)).toBeVisible()
     await expect(plan.getByRole('link')).toHaveCount(8)
-    if (label === '创作') {
-      await expect(plan.locator('.recommendation-part-score strong').first()).toHaveCSS('font-size', '18px')
-      expect(await plan.locator('.recommendation-parts').evaluate(list => list.scrollWidth <= list.clientWidth)).toBe(true)
-    }
     const recommendationScore = plan.locator('.recommendation-score .score-display strong')
     const scoreText = await recommendationScore.innerText()
     const color = await recommendationScore.evaluate(element => getComputedStyle(element).color)

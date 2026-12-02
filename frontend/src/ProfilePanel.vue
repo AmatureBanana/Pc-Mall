@@ -143,5 +143,4 @@ onUnmounted(() => { active = false; clearSecrets(); emit('busy', false) })
 .profile-avatar-button:disabled { opacity: .65; cursor: default; }
 .profile-avatar p { color: #7c8ea6; font-size: 12px; }
 .profile-identity { gap: 24px 70px; }
-@media (max-width: 700px) { .account-profile-card { padding: 18px; } .profile-identity { gap: 20px; } }
 </style>

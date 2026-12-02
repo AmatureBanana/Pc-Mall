@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElButton, ElPagination, ElTable, ElTableColumn } from 'element-plus'
+import 'element-plus/es/components/pagination/style/css'
+import 'element-plus/es/components/table/style/css'
 import { AuthError } from './auth'
 import { orderStates } from './cart'
 import { formatPrice } from './catalog'
+import { formatDateTime } from './dateTime'
 import { sortHardwareItems } from './diy'
 import { completeOrder, orderDetail, orderPage, type AdminOrder, type AdminOrderPage } from './adminOrders'
 
@@ -15,7 +18,7 @@ const selected = ref<string | null>(null)
 const loading = ref(false), busy = ref(false), confirming = ref(false), unauthorized = ref(false)
 const error = ref(''), notice = ref('')
 let revision = 0
-const time = (value: string) => new Date(value).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+const time = formatDateTime
 const sections = computed(() => detail.value ? [
   { id: null, title: '成交单品', amount: null, items: detail.value.order.items.filter(item => item.configurationId === null) },
   ...detail.value.order.configurations.map(group => ({ id: group.id, title: `成交配置组 #${group.id}`, amount: group.amount,

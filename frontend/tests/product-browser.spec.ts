@@ -37,11 +37,3 @@ test('a successful empty response is different from a failed request', async ({ 
   await expect(page.getByText('没有找到符合条件的商品')).toBeVisible()
   await expect(page.getByRole('heading', { name: '商品加载失败' })).toHaveCount(0)
 })
-
-test('mobile layout keeps database products readable without horizontal page overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/#catalog')
-  await expect(page.getByRole('article')).toHaveCount(13)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
-  await page.screenshot({ path: '../docs/evidence/task-01-mobile.png', fullPage: true })
-})

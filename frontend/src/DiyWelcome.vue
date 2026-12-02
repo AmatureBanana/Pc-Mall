@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { ElButton, ElDialog } from 'element-plus'
 import HardwareIcon from './HardwareIcon.vue'
 import DiyWelcomeArt from './DiyWelcomeArt.vue'
-import ScenarioRecommendation from './ScenarioRecommendation.vue'
 import { hardwareBasics, starterTips } from './beginnerGuide'
+
+const ScenarioRecommendation = defineAsyncComponent(() => import('./ScenarioRecommendation.vue'))
 
 const emit = defineEmits<{ 'start-diy': [] }>()
 const scenarios = [
@@ -133,35 +134,6 @@ function startDiy() { selectedScenario.value = null; emit('start-diy') }
   .welcome-manual-icon { width: 70px; height: 70px; }
   .welcome-manual h2 { font-size: 24px; }
   .welcome-manual-action.el-button { padding-inline: 20px; font-size: 17px; }
-}
-@media (max-width: 700px) {
-  .diy-welcome { padding-bottom: 20px; }
-  .welcome-heading > svg { width: 30px; height: 30px; margin-left: 4px; }
-  .welcome-heading h1 { font-size: 23px; }
-  .welcome-heading p { margin-left: 4px; }
-  .welcome-panel { padding: 14px; border-radius: 15px; }
-  .welcome-hero { padding: 24px; min-height: 235px; border-radius: 12px; align-items: flex-start; }
-  .welcome-hero-copy { max-width: 100%; }
-  .welcome-hero h2 { font-size: 24px; margin-bottom: 8px; }
-  .welcome-hero p { font-size: 14px; padding-right: 38px; line-height: 1.8; }
-  .welcome-hero-art { width: 140px; height: 98px; right: -10px; bottom: -4px; opacity: .6; }
-  .welcome-scenarios { grid-template-columns: 1fr; gap: 12px; margin-top: 14px; }
-  .welcome-scenario { display: grid; grid-template-columns: 35% minmax(0, 1fr); min-height: 225px; padding: 20px 16px 20px 0; }
-  .welcome-scenario-art { height: 165px; }
-  .welcome-scenario h2 { font-size: 23px; }
-  .welcome-scenario p { font-size: 14px; }
-  .welcome-tags { gap: 4px; margin-block: 12px 14px; }
-  .welcome-tags li { font-size: 11px; padding: 4px 5px; border-radius: 7px; }
-  .welcome-action.el-button { font-size: 15px; height: 40px; }
-  .welcome-manual { flex-wrap: wrap; gap: 14px; padding: 20px 16px; margin-top: 14px; }
-  .welcome-manual-icon { width: 54px; height: 58px; border-radius: 12px; }
-  .welcome-manual-icon svg { width: 36px; height: 36px; }
-  .welcome-manual-copy { flex: 1; border: 0; padding: 0; }
-  .welcome-manual h2 { font-size: 23px; }
-  .welcome-manual p { font-size: 14px; }
-  .welcome-manual-action.el-button { width: 100%; height: 46px; }
-  .welcome-tip { padding: 12px 14px; margin-top: 14px; font-size: 13px; align-items: flex-start; border-radius: 10px; }
-  .welcome-tip svg { margin-top: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .welcome-scenario { transition: none; } }
 </style>

@@ -74,7 +74,9 @@ export function useDiyWorkspace(isEditing: () => boolean) {
   // abort its requests; edits still refresh immediately and supersede the old restoration.
   const revalidate = () => {
     if (restoration.value.phase === 'running') return
-    void quotation.refresh(); void compatibility.refresh()
+    // Quotation refreshes silently to avoid flickering prices/scores; compatibility always clears
+    // any previous pass state until the server confirms current parameters still pass.
+    void quotation.refreshSilently(); void compatibility.refresh()
   }
 
   /**

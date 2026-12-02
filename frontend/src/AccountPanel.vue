@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElButton, ElDialog } from 'element-plus'
 import { adminModules, AuthError, currentAccount, loginAccount, sessionAccount, signedIn, writeAuth, type Account, type AdminModule } from './auth'
 import HardwareIcon from './HardwareIcon.vue'
 import UserAvatar from './UserAvatar.vue'
 import { accountNavigation } from './accountNavigation'
-import CatalogAdministration from './CatalogAdministration.vue'
-import UserAdministration from './UserAdministration.vue'
-import OrderAdministration from './OrderAdministration.vue'
 import { useCart } from './cart'
 import { beginWorkspaceSignIn, endWorkspaceSignIn, signInOrigin, seenBaseline, restorationPending, workspaceActive } from './workspaceSession'
+
+const CatalogAdministration = defineAsyncComponent(() => import('./CatalogAdministration.vue'))
+const UserAdministration = defineAsyncComponent(() => import('./UserAdministration.vue'))
+const OrderAdministration = defineAsyncComponent(() => import('./OrderAdministration.vue'))
 
 const user = sessionAccount
 const menuOpen = ref(false)
 const menuElement = ref<HTMLElement | null>(null)
 const menuTrigger = ref<HTMLButtonElement | null>(null)
 const route = ref('')
+const returnRoute = ref('')
 const username = ref('')
 const nickname = ref('')
 const password = ref('')
@@ -28,9 +30,11 @@ const modules = ref<AdminModule[]>([])
 const adminLoading = ref(false)
 const profileBusy = ref(false)
 const { clear: clearCart, refresh: refreshCart } = useCart()
+const isAuthRoute = (target: string) => target === 'login' || target === 'register'
+const isAdminRoute = (target: string) => target === 'admin' || target.startsWith('admin/')
 const selectedModule = computed(() => modules.value.find(item => item.code === route.value.split('/')[1]))
-const authOpen = computed(() => route.value === 'login' || route.value === 'register')
-const adminOpen = computed(() => route.value === 'admin' || route.value.startsWith('admin/'))
+const authOpen = computed(() => isAuthRoute(route.value))
+const adminOpen = computed(() => isAdminRoute(route.value))
 let identityRevision = 0
 let adminRevision = 0
 let authFlowRevision = 0
@@ -42,24 +46,33 @@ function dismissMenu(event: PointerEvent) {
 function escapeMenu(event: KeyboardEvent) {
   if (event.key === 'Escape' && menuOpen.value) { menuOpen.value = false; menuTrigger.value?.focus() }
 }
+function isReturnableRoute(target: string) {
+  return Boolean(target) && !isAuthRoute(target) && target !== 'security' && !isAdminRoute(target)
+}
 /** Remembers that this sign-in started in the workspace and freezes what the user had seen. */
 function openAuth(target: 'login' | 'register') {
   menuOpen.value = false
   authFlowRevision++
   beginWorkspaceSignIn(workspaceActive.value)
+  if (isReturnableRoute(route.value)) returnRoute.value = route.value
   navigate(target)
 }
 /** Cancelling or failing sends the user back to where they opened the unified login. */
 function closeAuth() {
-  const returnTo = signInOrigin.value ? 'diy' : ''
+  const returnTo = signInOrigin.value ? 'diy' : returnRoute.value
+  returnRoute.value = ''
   authFlowRevision++
   endWorkspaceSignIn()
   navigate(returnTo)
 }
 function syncRoute() {
+  const previous = route.value
   const next = window.location.hash.slice(1)
-  if (authOpen.value && next !== 'login' && next !== 'register') {
+  const enteringAuth = !authOpen.value && isAuthRoute(next)
+  if (enteringAuth && isReturnableRoute(previous)) returnRoute.value = previous
+  if (authOpen.value && !isAuthRoute(next)) {
     authFlowRevision++
+    returnRoute.value = ''
     // Success explicitly transfers the baseline to the workspace before leaving the auth route.
     if (signInOrigin.value !== null) endWorkspaceSignIn()
   }
@@ -141,15 +154,19 @@ async function submit() {
       // A sign-in that started in the workspace returns there and revalidates the same references.
       // An administrator is still sent to the administration surface, matching the existing contract.
       if (origin && user.value.role === 'USER') {
+        returnRoute.value = ''
         endWorkspaceSignIn(true)
         restorationPending.value = origin
         navigate('diy')
       } else if (user.value.role === 'ADMIN') {
+        returnRoute.value = ''
         endWorkspaceSignIn()
         navigate('admin')
       } else {
+        const target = returnRoute.value
+        returnRoute.value = ''
         endWorkspaceSignIn()
-        navigate('')
+        navigate(target)
       }
       // The frozen baseline is deliberately kept: the workspace consumes it when it restores.
     }
@@ -174,6 +191,7 @@ function profileExpired() { identityRevision++; user.value = null; signedIn.valu
 function passwordChanged() {
   profileExpired()
   clearSecrets()
+  returnRoute.value = ''
   sessionError.value = ''
   navigate('login')
   notice.value = '密码已修改，请使用新密码重新登录。'
@@ -183,7 +201,7 @@ watch(route, (next, previous) => {
   clearSecrets()
   error.value = ''
   if (!(['register', 'profile', 'security'].includes(previous) && next === 'login')) notice.value = ''
-  if (next === 'admin' || next.startsWith('admin/')) void loadAdmin()
+  if (isAdminRoute(next)) void loadAdmin()
   else adminRevision++
 })
 function setProfileBusy(value: boolean) { profileBusy.value = value }

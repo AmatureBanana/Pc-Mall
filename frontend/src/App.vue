@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElButton, ElEmpty, ElSkeleton } from 'element-plus'
 import HardwareIcon from './HardwareIcon.vue'
 import StoreBrand from './StoreBrand.vue'
-import ProductDetail from './ProductDetail.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'
 import AccountPanel from './AccountPanel.vue'
-import DiyWorkspace from './DiyWorkspace.vue'
 import DiyWelcome from './DiyWelcome.vue'
-import CartPanel from './CartPanel.vue'
-import OrderPanel from './OrderPanel.vue'
-import OrderHistory from './OrderHistory.vue'
-import UserCenter from './UserCenter.vue'
-import ProfilePanel from './ProfilePanel.vue'
 import { categories, formatPrice, imageFallback, loadProducts, motherboardPlatform, type Category } from './catalog'
 import { useCatalogRequest } from './useCatalogRequest'
 import { useProductFilters } from './useProductFilters'
 import { signedIn } from './auth'
 import { useCart } from './cart'
+
+const ProductDetail = defineAsyncComponent(() => import('./ProductDetail.vue'))
+const DiyWorkspace = defineAsyncComponent(() => import('./DiyWorkspace.vue'))
+const CartPanel = defineAsyncComponent(() => import('./CartPanel.vue'))
+const OrderPanel = defineAsyncComponent(() => import('./OrderPanel.vue'))
+const OrderHistory = defineAsyncComponent(() => import('./OrderHistory.vue'))
+const UserCenter = defineAsyncComponent(() => import('./UserCenter.vue'))
+const ProfilePanel = defineAsyncComponent(() => import('./ProfilePanel.vue'))
 
 const { count: cartCount, leaveEdit } = useCart()
 const accountPanel = ref<InstanceType<typeof AccountPanel> | null>(null)
@@ -33,21 +34,46 @@ const minInput = ref('')
 const maxInput = ref('')
 const priceRange = ref({ min: 0, max: Infinity })
 const filterError = ref('')
-const detailId = ref<string | null>(null)
-const orderNumber = ref<string | null>(null)
-const ordersOpen = ref(window.location.hash === '#orders')
-const diyOpen = ref(window.location.hash.startsWith('#diy'))
-const welcomeOpen = ref(!window.location.hash || window.location.hash === '#')
+const isCatalogHash = (hash: string) => hash === '#catalog' || hash.startsWith('#product/')
+const parseDetailId = (hash: string) =>
+  hash.startsWith('#product/') ? hash.slice(9) : hash.startsWith('#diy/product/') ? hash.slice(13) : null
+const parseOrderNumber = (hash: string) => hash.startsWith('#order/') ? hash.slice(7) : null
+
+const initialHash = window.location.hash
+const detailId = ref<string | null>(parseDetailId(initialHash))
+const orderNumber = ref<string | null>(parseOrderNumber(initialHash))
+const ordersOpen = ref(initialHash === '#orders')
+const diyOpen = ref(initialHash.startsWith('#diy'))
+const welcomeOpen = ref(!initialHash.startsWith('#diy') && !isCatalogHash(initialHash))
 const diySection = computed(() => diyOpen.value || welcomeOpen.value)
-const cartOpen = ref(window.location.hash === '#cart')
-const accountRoute = ref(window.location.hash.slice(1))
+const cartOpen = ref(initialHash === '#cart')
+const accountRoute = ref(initialHash.slice(1))
 const userCenterOpen = computed(() => ordersOpen.value || !!orderNumber.value || cartOpen.value || ['profile', 'security'].includes(accountRoute.value))
+const catalogActive = computed(() => !diySection.value && !userCenterOpen.value)
 const accountSection = computed(() => ordersOpen.value || orderNumber.value ? 'orders' : cartOpen.value ? 'cart' : accountRoute.value)
-const { data, status, error, refresh } = useCatalogRequest(
+const { data, status, error, refresh, refreshSilently } = useCatalogRequest(
   signal => loadProducts(signal, selectedCategory.value, keyword.value), '商品')
 const { brand, platform, brands, platforms, capacity, capacities, ratedPower, ratedPowers,
   filteredProducts, selectPlatform } = useProductFilters(data, selectedCategory)
 const showSummaryCategory = (category: Category) => category === 'CPU' || category === 'MOTHERBOARD'
+const activeFilterSummary = computed(() => {
+  const tags: string[] = []
+  if (selectedCategory.value !== 'ALL') {
+    const label = categories.find(item => item.code === selectedCategory.value)?.label ?? selectedCategory.value
+    tags.push(`分类：${label}`)
+  }
+  if (keyword.value) tags.push(`关键词：${keyword.value}`)
+  if (priceRange.value.min > 0 || Number.isFinite(priceRange.value.max)) {
+    const min = priceRange.value.min > 0 ? `¥${priceRange.value.min}` : '不限'
+    const max = Number.isFinite(priceRange.value.max) ? `¥${priceRange.value.max}` : '不限'
+    tags.push(`价格：${min} – ${max}`)
+  }
+  if (platform.value) tags.push(`平台：${platform.value}`)
+  if (brand.value) tags.push(`品牌：${brand.value}`)
+  if (capacity.value) tags.push(`容量：${capacity.value}`)
+  if (ratedPower.value !== null) tags.push(`额定功率：${ratedPower.value}W`)
+  return tags
+})
 const visibleProducts = computed(() => {
   const items = filteredProducts.value.filter(product =>
     Number(product.price) >= priceRange.value.min && Number(product.price) <= priceRange.value.max)
@@ -56,10 +82,14 @@ const visibleProducts = computed(() => {
   return items
 })
 function search() {
-  window.location.hash = 'catalog'
   const next = searchInput.value.trim()
-  if (keyword.value === next) void refresh()
-  else keyword.value = next
+  const sameKeyword = keyword.value === next
+  keyword.value = next
+  if (catalogActive.value) {
+    if (sameKeyword) void refresh()
+  } else {
+    window.location.hash = 'catalog'
+  }
 }
 function applyPrice() {
   const valid = (value: string) => value === '' || /^\d+(\.\d{1,2})?$/.test(value)
@@ -82,28 +112,34 @@ function resetFilters() {
 function syncDetail() {
   const hash = window.location.hash
   const previousRoute = accountRoute.value
+  const wasCatalogActive = catalogActive.value
   accountRoute.value = hash.slice(1)
-  orderNumber.value = hash.startsWith('#order/') ? hash.slice(7) : null
+  orderNumber.value = parseOrderNumber(hash)
   ordersOpen.value = hash === '#orders'
   cartOpen.value = hash === '#cart'
   if (hash.startsWith('#diy')) { diyOpen.value = true; welcomeOpen.value = false }
-  else if (hash === '' || hash === '#') { diyOpen.value = false; welcomeOpen.value = true }
-  else if (hash === '#catalog' || hash.startsWith('#product/')) { diyOpen.value = false; welcomeOpen.value = false }
-  if (hash === '#catalog' && previousRoute !== 'catalog') void refresh()
-  detailId.value = hash.startsWith('#product/') ? hash.slice(9) : hash.startsWith('#diy/product/') ? hash.slice(13) : null
+  else if (isCatalogHash(hash)) { diyOpen.value = false; welcomeOpen.value = false }
+  else if (hash === '' || hash === '#' || (!wasCatalogActive && !diyOpen.value)) { diyOpen.value = false; welcomeOpen.value = true }
+  if (hash === '#catalog' && wasCatalogActive && previousRoute !== 'catalog') void refreshSilently()
+  detailId.value = parseDetailId(hash)
 }
 function closeDetail() { window.location.hash = diyOpen.value ? 'diy' : 'catalog' }
 /** The unified login is the only sign-in surface, so the detail dialog hands over to it. */
 function openDetailSignIn() { window.location.hash = 'login' }
 onMounted(() => {
-  void refresh(); syncDetail()
+  if (catalogActive.value) void refresh()
   window.addEventListener('hashchange', syncDetail)
+})
+watch(catalogActive, active => {
+  if (active) void (status.value === 'ready' ? refreshSilently() : refresh())
 })
 watch(selectedCategory, () => {
   brand.value = platform.value = capacity.value = ''
   ratedPower.value = null
 })
-watch([selectedCategory, keyword], refresh)
+watch([selectedCategory, keyword], () => {
+  if (catalogActive.value) void refresh()
+})
 onUnmounted(() => window.removeEventListener('hashchange', syncDetail))
 </script>
 
@@ -139,11 +175,6 @@ onUnmounted(() => window.removeEventListener('hashchange', syncDetail))
         <p class="sidebar-note"><HardwareIcon name="check"/>真实型号 · 清晰价格 · 当前库存</p>
       </aside>
       <section class="catalog" aria-label="商品列表" :aria-busy="status === 'loading'">
-        <form class="product-list-search catalog-list-search" role="search" aria-label="商品列表搜索" @submit.prevent="search">
-          <HardwareIcon name="search"/>
-          <input v-model="searchInput" aria-label="搜索当前分类商品" placeholder="在当前类别中搜索型号或参数" maxlength="100"/>
-          <button type="submit" aria-label="搜索商品列表">搜索</button>
-        </form>
         <div v-if="status === 'ready' && selectedCategory !== 'ALL' && (platforms.length || brands.length || capacities.length || ratedPowers.length)" class="catalog-filters">
           <div v-if="platforms.length" class="product-filter-options" role="group" aria-label="平台">
             <span>平台：</span>
@@ -175,7 +206,13 @@ onUnmounted(() => window.removeEventListener('hashchange', syncDetail))
           </div>
         </div>
         <div class="catalog-toolbar">
-          <p aria-live="polite">{{ status === 'loading' ? '正在加载商品…' : status === 'error' ? '商品暂时无法加载' : `共 ${visibleProducts.length} 件商品` }}</p>
+          <div class="catalog-toolbar-meta">
+            <p aria-live="polite">{{ status === 'loading' ? '正在加载商品…' : status === 'error' ? '商品暂时无法加载' : `共 ${visibleProducts.length} 件商品` }}</p>
+            <div v-if="activeFilterSummary.length" class="active-filters" aria-label="已选筛选条件">
+              <span v-for="tag in activeFilterSummary" :key="tag" class="active-filter-chip">{{ tag }}</span>
+              <button type="button" class="active-filter-reset" @click="resetFilters">重置筛选</button>
+            </div>
+          </div>
           <label class="sort"><span class="sr-only">商品排序</span><select v-model="sort" aria-label="商品排序"><option value="default">综合排序</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option></select></label>
         </div>
         <div v-if="status === 'loading'" class="product-grid skeleton-grid" aria-label="正在加载商品"><div v-for="n in 8" :key="n" class="product-card skeleton-card"><ElSkeleton animated :rows="4"/></div></div>

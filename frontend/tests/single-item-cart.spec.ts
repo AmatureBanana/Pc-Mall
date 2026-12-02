@@ -155,8 +155,6 @@ test('DIY transfers a whole configuration directly to the cart and shows success
   await expect(summary.getByLabel('选中参考合计')).toHaveText('¥12,250.00')
   await expect(page.locator('.el-message')).not.toBeVisible()
   await page.screenshot({ path: test.info().outputPath('cart-page.png'), fullPage: true, animations: 'disabled' })
-  await page.setViewportSize({ width: 390, height: 844 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await cart.getByRole('button', { name: '清空购物车' }).click()
   await page.getByRole('dialog', { name: '清空购物车' }).getByRole('button', { name: '取消' }).click()
   await expect(summary.getByLabel('选中参考合计')).toHaveText('¥12,250.00')
@@ -376,6 +374,8 @@ test('a visitor is asked to sign in and cannot reach another owner cart', async 
   await detail.getByRole('button', { name: '登录后加入购物车', exact: true }).click()
   await expect(page.getByRole('dialog', { name: '登录装机猫' })).toBeVisible()
   await page.getByRole('dialog', { name: '登录装机猫' }).getByRole('button', { name: 'Close this dialog' }).click()
+  await expect(page).toHaveURL(/#product\/1$/)
+  await expect(detail).toBeVisible()
   // There is no cart entry at all before signing in.
   await expect(page.getByRole('button', { name: /^购物车/ })).toHaveCount(0)
 

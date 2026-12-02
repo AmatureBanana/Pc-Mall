@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { ElButton, ElPagination, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import 'element-plus/es/components/pagination/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { AuthError } from './auth'
+import { formatDateTime } from './dateTime'
 import { changeUserStatus, userDetail, userPage, type AdminUser, type UserPage, type UserStatus } from './adminUsers'
 
 const emit = defineEmits<{ expired: [] }>()
@@ -97,7 +101,7 @@ onUnmounted(() => { revision++ })
           <div><dt>用户 ID</dt><dd>{{ detail.id }}</dd></div><div><dt>用户名</dt><dd>{{ detail.username }}</dd></div>
           <div><dt>昵称</dt><dd>{{ detail.nickname }}</dd></div><div><dt>角色</dt><dd>普通用户 USER</dd></div>
           <div><dt>账户状态</dt><dd><ElTag :type="detail.status === 'ACTIVE' ? 'success' : 'info'">{{ label(detail.status) }}</ElTag></dd></div>
-          <div><dt>注册时间</dt><dd>{{ detail.createdAt.replace('T', ' ') }}</dd></div><div><dt>更新时间</dt><dd>{{ detail.updatedAt.replace('T', ' ') }}</dd></div>
+          <div><dt>注册时间</dt><dd>{{ formatDateTime(detail.createdAt) }}</dd></div><div><dt>更新时间</dt><dd>{{ formatDateTime(detail.updatedAt) }}</dd></div>
         </dl>
         <p class="admin-form-hint">启禁保留账户资料和历史记录。禁用后将拒绝登录及受保护请求，重新启用需要用户重新登录。</p>
         <div v-if="pendingStatus" role="group" aria-label="确认账户状态变更" class="user-status-confirmation">

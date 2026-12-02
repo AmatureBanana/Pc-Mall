@@ -40,10 +40,8 @@ const scoreColor = computed(() => {
 .score-display small { display: block; margin-bottom: 8px; }
 .score-display strong { font-size: 32px; color: #0968fa; white-space: nowrap; }
 .score-display strong span { font-size: 16px; font-weight: 500; }
-@media (max-width: 500px) { .score-display strong { font-size: 26px; } }
 .score-display--compact strong { font-size: 22px; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .score-display--compact strong span { font-size: 12px; }
-@media (max-width: 500px) { .score-display--compact strong { font-size: 18px; } }
 .score-display--bar { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
 .score-display--bar small { margin: 0; font-size: 16px; font-weight: 700; color: #101d36; }
 .score-display--bar strong { font-variant-numeric: tabular-nums; line-height: 1.1; }

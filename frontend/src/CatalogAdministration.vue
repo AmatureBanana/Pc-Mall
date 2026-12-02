@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElButton, ElPagination, ElTable, ElTableColumn, ElTag } from 'element-plus'
+import 'element-plus/es/components/pagination/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/tag/style/css'
 import AdminField from './AdminField.vue'
 import PerformanceAdministration from './PerformanceAdministration.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'

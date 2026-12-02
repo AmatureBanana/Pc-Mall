@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test'
 
-test.use({ viewport: { width: 390, height: 844 } })
-
 test('a beginner can read the eight-part guide and return to the welcome page', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: '30 秒看懂电脑八大件' }).click()

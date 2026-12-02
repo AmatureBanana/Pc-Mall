@@ -112,26 +112,21 @@ test('SYS-T01 catalog: category and search query the real backend', async ({ pag
   await expect(page.getByRole('article')).toHaveCount(allProducts)
 })
 
-test('the catalog search above filters matches models and detailed parameters in the selected category', async ({ page }) => {
+test('the unified header search matches models and detailed parameters in the selected category', async ({ page }) => {
   await page.goto('/#catalog')
   const category = page.getByRole('navigation', { name: '硬件分类', exact: true })
   await category.getByRole('button', { name: '内存', exact: true }).click()
   const catalog = page.getByRole('region', { name: '商品列表', exact: true })
   const capacity = catalog.getByRole('group', { name: '容量', exact: true }).getByRole('button', { name: '16G', exact: true })
   await capacity.click()
-  const search = catalog.getByRole('search', { name: '商品列表搜索', exact: true })
-  const sort = catalog.getByRole('combobox', { name: '商品排序', exact: true })
-  const searchBox = (await search.boundingBox())!
-  const brandsBox = (await catalog.getByRole('group', { name: '品牌', exact: true }).boundingBox())!
-  const sortBox = (await sort.boundingBox())!
-  expect(searchBox.y + searchBox.height).toBeLessThanOrEqual(brandsBox.y)
-  expect(searchBox.x + searchBox.width).toBeCloseTo(sortBox.x + sortBox.width, 0)
-
-  const query = search.getByRole('textbox')
+  await expect(catalog.getByRole('search')).toHaveCount(0)
+  const search = page.getByRole('search')
+  const query = search.getByRole('textbox', { name: '搜索商品' })
   await query.fill('4800 mt/s')
-  await search.getByRole('button').click()
+  await search.getByRole('button', { name: '搜索', exact: true }).click()
   await expect(catalog.getByRole('article').getByRole('heading')).toHaveText(['金士顿 FURY Beast 16GB'])
   await expect(capacity).toHaveAttribute('aria-pressed', 'true')
+  await expect(catalog.getByText('关键词：4800 mt/s')).toBeVisible()
   await query.fill('kf560c36bbe2-16')
   await query.press('Enter')
   await expect(catalog.getByRole('article').getByRole('heading')).toHaveText(['金士顿 FURY Beast 16GB'])
@@ -187,26 +182,11 @@ test('catalog brand and platform filters combine with price, sorting and search'
   await expect(headings).toHaveCount(allProducts)
   await expect(brands).toHaveCount(0)
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/api/products?category=GPU', async route => {
-    const response = await route.fetch()
-    const body = await response.json()
-    const amd = body.data.find((product: { platform: string }) => product.platform === 'AMD')
-    amd.brand = '移动端用于验证品牌筛选按钮自动换行的显卡品牌名称'
-    await route.fulfill({ response, json: body })
-  })
   await nav.getByRole('button', { name: '显卡', exact: true }).click()
   await expect(platforms.getByRole('button')).toHaveText(['全部', 'NVIDIA', 'AMD', 'Intel'])
   await expect(brands.getByRole('button')).toHaveCount(3)
-  const brandButtons = brands.getByRole('button')
-  const firstBrand = (await brandButtons.first().boundingBox())!
-  const lastBrand = (await brandButtons.last().boundingBox())!
-  expect(lastBrand.y).toBeGreaterThan(firstBrand.y)
-  expect(lastBrand.x + lastBrand.width).toBeLessThanOrEqual(390)
   await platforms.getByRole('button', { name: 'NVIDIA', exact: true }).click()
   await expect(headings).toHaveText(['NVIDIA GeForce RTX 4070 SUPER'])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: testInfo.outputPath('catalog-filters-mobile.png'), animations: 'disabled' })
   await nav.getByRole('button', { name: '全部商品', exact: true }).click()
   await expect(headings).toHaveCount(allProducts)
   await expect(brands).toHaveCount(0)

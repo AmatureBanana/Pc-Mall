@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ElButton, ElDialog, ElEmpty, ElMessageBox, ElSkeleton } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
 import { categories, formatPrice, imageFallback } from './catalog'
 import HardwareIcon from './HardwareIcon.vue'
 import { cartQuantity, useCart, type CartItem, type CheckoutPreview } from './cart'
@@ -305,13 +306,28 @@ async function removeRows(all: boolean) {
       <template v-if="quote">
         <p v-if="quote.status === 'RECONFIRMATION_REQUIRED'" role="alert" class="auth-error">报价或商品信息发生变化，请核对最新明细并再次确认。</p>
         <ul v-if="priceChanges.length" class="cart-problem" aria-label="价格变化"><li v-for="change in priceChanges" :key="change">{{ change }}</li></ul>
-        <section aria-label="订单商品明细">
-          <p v-for="item in quote.items" :key="item.id">{{ item.name }} · {{ item.sku }} ×{{ item.quantity }} · ¥{{ formatPrice(item.price) }} · 小计 ¥{{ formatPrice(item.amount) }}</p>
-          <div v-for="(group, index) in quote.configurations" :key="group.id"><h3>装机方案 {{ index + 1 }} · ¥{{ formatPrice(group.amount) }}</h3>
-            <p v-for="item in group.items" :key="item.productId">{{ item.categoryLabel }}：{{ item.name }} · {{ item.sku }} ×{{ item.quantity }} · ¥{{ formatPrice(item.price) }}</p>
+        <section class="checkout-preview-items" aria-label="订单商品明细">
+          <div v-if="quote.items.length" class="checkout-preview-group">
+            <h3>单品商品</h3>
+            <ul>
+              <li v-for="item in quote.items" :key="item.id">
+                <div><strong>{{ item.name }}</strong><small>{{ item.sku }} · 单价 ¥{{ formatPrice(item.price) }}</small></div>
+                <span>×{{ item.quantity }}</span>
+                <b>小计 ¥{{ formatPrice(item.amount) }}</b>
+              </li>
+            </ul>
+          </div>
+          <div v-for="(group, index) in quote.configurations" :key="group.id" class="checkout-preview-group">
+            <h3>装机方案 {{ index + 1 }} <span>¥{{ formatPrice(group.amount) }}</span></h3>
+            <ul>
+              <li v-for="item in group.items" :key="item.productId">
+                <div><strong>{{ item.categoryLabel }}：{{ item.name }}</strong><small>{{ item.sku }} · 单价 ¥{{ formatPrice(item.price) }}</small></div>
+                <span>×{{ item.quantity }}</span>
+              </li>
+            </ul>
           </div>
         </section>
-        <p>订单合计：<strong aria-label="订单合计" class="cart-price">¥{{ formatPrice(quote.total) }}</strong></p>
+        <p class="checkout-preview-total">订单合计：<strong aria-label="订单合计" class="cart-price">¥{{ formatPrice(quote.total) }}</strong></p>
         <p v-if="quote.status === 'READY'" role="status" class="auth-success">所选商品的价格、库存与配件搭配已确认，可以提交订单。</p>
       </template>
       <p class="cart-summary-note">提交订单后将为你预留库存。如结算前价格有变动，系统会再次提醒确认。</p>
@@ -388,21 +404,22 @@ async function removeRows(all: boolean) {
 .cart-checkout { width: 100%; min-height: 40px; }
 .cart-checkout svg { margin-right: 6px; }
 .cart-summary-note { color: #647796; line-height: 1.6; font-size: 12px; margin: 10px 0 4px; }
+.checkout-preview-items { display: grid; gap: 12px; margin: 12px 0; max-height: 46vh; overflow-y: auto; }
+.checkout-preview-group { border: 1px solid #e1e9f8; border-radius: 10px; overflow: hidden; background: #fff; }
+.checkout-preview-group h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 9px 14px; background: #eff4fc; font-size: 14px; color: #192b4c; }
+.checkout-preview-group h3 span { color: #dd1435; font-variant-numeric: tabular-nums; }
+.checkout-preview-group ul { list-style: none; margin: 0; padding: 4px 14px; }
+.checkout-preview-group li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #edf2fa; font-size: 13px; }
+.checkout-preview-group li:last-child { border-bottom: 0; }
+.checkout-preview-group li > div { flex: 1; min-width: 0; }
+.checkout-preview-group li strong { display: block; color: #182a4a; font-weight: 600; overflow-wrap: anywhere; }
+.checkout-preview-group li small { display: block; margin-top: 2px; color: #677997; font-size: 12px; }
+.checkout-preview-group li > span { color: #566886; white-space: nowrap; }
+.checkout-preview-group li > b { color: #182a4a; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.checkout-preview-total { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; margin: 12px 0 6px; padding: 10px 14px; border-radius: 8px; background: #f4f8ff; font-size: 14px; }
+.checkout-preview-total strong { font-size: 22px; }
 @media (max-width: 1120px) {
   .cart-layout { grid-template-columns: minmax(0, 1fr); }
   .cart-summary { position: static; }
-}
-@media (max-width: 720px) {
-  .cart-content { padding: 10px; }
-  .cart-table, .cart-table tbody { display: block; }
-  .cart-table tr { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 8px; border-bottom: 1px solid #edf1f8; }
-  .cart-table td { border: 0; padding: 3px; }
-  .cart-table td:nth-child(2) { flex: 1 1 calc(100% - 50px); }
-  .cart-product img { width: 48px; height: 42px; }
-  .cart-parts { grid-template-columns: minmax(0, 1fr); }
-  .cart-group-body { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .cart-group-body > img { display: none; }
-  .cart-group-body > button { justify-self: start; }
-  .cart-group-subtotal { margin-left: 0; }
 }
 </style>

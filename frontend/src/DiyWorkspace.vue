@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElButton, ElDialog, ElEmpty, ElMessage, ElSkeleton } from 'element-plus'
+import 'element-plus/es/components/message/style/css'
 import HardwareIcon from './HardwareIcon.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'
 import ScoreDisplay from './ScoreDisplay.vue'
 import { categoryTips, performanceScenes, selectionOrder } from './beginnerGuide'
 import { formatPrice, formatParameter, imageFallback, loadProduct, loadProducts, motherboardPlatform } from './catalog'
+import { formatDateTime } from './dateTime'
 import { describeRestoration, hardwareCategories, hardwareDisplayOrder, hardwareLabels, isDiyAssessment,
   seenSnapshot, type DiyAssessment, type HardwareCategory, type SeenSnapshot } from './diy'
 import { useCatalogRequest } from './useCatalogRequest'
@@ -175,7 +177,7 @@ function categoryCompatibilityLabel(category: HardwareCategory) {
   const state = categoryCompatibility.value[category]
   return state && slotSelected(category) ? categoryCompatibilityLabels[state] : undefined
 }
-const checkedTime = computed(() => check.value ? new Date(check.value.checkedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '')
+const checkedTime = computed(() => check.value ? formatDateTime(check.value.checkedAt) : '')
 const storyState = computed(() => {
   if (checkStatus.value === 'loading') return '正在检测'
   if (checkStatus.value === 'error') return '检测暂不可用'
@@ -693,21 +695,5 @@ onMounted(() => { void refresh() })
   .diy-columns { grid-template-columns: 260px minmax(0, 1fr); }.diy-configuration { grid-column: 1 / -1; grid-row: 2; min-height: 0; }.diy-panel { min-height: 650px; }
   .diy-configuration { min-height: 0; }.diy-configuration-body { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }.diy-status-note { grid-column: 2; grid-row: 1 / 5; }.diy-actions { grid-column: 1 / -1; }
   .diy-heading > p { display: none; }.diy-heading h1 { font-size: 24px; }.diy-heading { min-height: 74px; }
-}
-@media (max-width: 700px) {
-  .diy-integrated { grid-template-columns: 54px minmax(0, 1fr); align-items: start; }
-  .diy-integrated .diy-product-image { grid-column: 1; grid-row: 1; height: 64px; }
-  .diy-integrated .diy-product-copy { grid-column: 2; grid-row: 1; }
-  .diy-integrated .diy-product-price { grid-column: 2; grid-row: 2; align-items: flex-start; }
-  .diy-integrated > .el-button { grid-column: 2; grid-row: 3; justify-self: start; }
-  .diy-integrated .igpu-logo { width: 54px; height: 54px; padding: 6px; }
-  .igpu-specs dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .igpu-specs dd { margin-bottom: 5px; }
-
-  .diy-columns { grid-template-columns: minmax(0, 1fr); }.diy-categories { grid-column: 1; grid-row: 1; min-height: 0; }.diy-candidates { grid-column: 1; grid-row: 2; min-height: 420px; }.diy-configuration { grid-column: 1; grid-row: 3; }
-  .diy-category-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }.diy-category-button { min-height: 64px; gap: 8px; }.diy-category-button > svg { width: 24px; height: 24px; }.selection-state { display: none; }.compatibility-state { display: inline; }
-  .category-controls { padding-left: 10px; gap: 7px; }.category-controls .slot-price { margin-left: auto; }
-  .diy-configuration-body { display: flex; }.diy-candidate-list { min-height: 220px; }.diy-total b { font-size: 30px; }
-  .diy-search-row { gap: 8px; }.diy-search-row select { width: 96px; }.diy-product { padding: 11px 9px; }.diy-product-price strong { font-size: 18px; }
 }
 </style>

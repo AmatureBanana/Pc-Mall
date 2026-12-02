@@ -41,5 +41,4 @@ nav a.active::before { content: ''; position: absolute; left: 0; width: 2px; top
 .user-center-back svg { width: 15px; height: 15px; transform: rotate(180deg); }
 .user-center-content { min-width: 0; }
 @media (max-width: 1000px) { .user-center { grid-template-columns: 185px minmax(0,1fr); width: calc(100% - 32px); gap: 14px; } .user-center-sidebar { padding-inline: 10px; } .user-center-identity { gap: 9px; padding-inline: 4px; } strong { max-width: 105px; font-size: 14px; } nav a { padding-inline: 10px; gap: 10px; font-size: 14px; } }
-@media (max-width: 700px) { .user-center { display: block; width: calc(100% - 24px); margin-top: 12px; } .user-center-sidebar { padding: 10px; margin-bottom: 18px; } .user-center-identity, .user-center-back { display: none; } nav { grid-template-columns: repeat(4,1fr); gap: 3px; } nav a { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 2px; font-size: 11px; } nav a.active::before { display: none; } nav svg { width: 20px; height: 20px; } }
 </style>

@@ -2,7 +2,6 @@ import { test, expect } from '@playwright/test'
 
 test('visitor registers, separately logs in, sees forbidden administration and logs out', async ({ page }) => {
   const username = `web_${Date.now().toString(36)}`
-  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const guest = page.getByRole('button', { name: '游客用户菜单', exact: true })
   await expect(guest).toHaveText('游客用户')
@@ -12,9 +11,7 @@ test('visitor registers, separately logs in, sees forbidden administration and l
   await expect(menu.getByRole('button')).toHaveText(['登录', '注册'])
   const bounds = await menu.boundingBox()
   expect(bounds!.x).toBeGreaterThanOrEqual(0)
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390)
   await menu.getByRole('button', { name: '注册', exact: true }).click()
-  await page.setViewportSize({ width: 1586, height: 992 })
   const registration = page.getByRole('dialog', { name: '注册账户' })
   await registration.getByLabel('用户名', { exact: true }).fill(username)
   await registration.getByLabel('昵称（选填）').fill('装机新朋友')
