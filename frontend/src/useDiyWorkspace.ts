@@ -26,7 +26,8 @@ export function useDiyWorkspace(isEditing: () => boolean) {
 
   function change(selections: Selection[], integratedGraphicsCpuId = workspace.value.integratedGraphicsCpuId,
     memoryQuantity = workspace.value.memoryQuantity ?? 1,
-    origin: Workspace['origin'] | null = workspace.value.origin ?? null) {
+    origin: Workspace['origin'] | null = workspace.value.origin ?? null,
+    silent = true) {
     const cpu = selections.find(item => item.category === 'CPU')
     workspace.value = { version: 1, revision: workspace.value.revision + 1, selections,
       ...(origin && selections.length ? { origin } : {}),
@@ -34,8 +35,13 @@ export function useDiyWorkspace(isEditing: () => boolean) {
       ...(integratedGraphicsCpuId && cpu?.productId === integratedGraphicsCpuId && !selections.some(item => item.category === 'GPU')
         ? { integratedGraphicsCpuId } : {}) }
     if (!isEditing()) storageWarning.value = saveWorkspace(workspace.value)
-    void quotation.refresh()
-    void compatibility.refresh()
+    if (silent) {
+      void quotation.refreshSilently()
+      void compatibility.refreshSilently()
+    } else {
+      void quotation.refresh()
+      void compatibility.refresh()
+    }
   }
   const memoryQuantity = computed(() => workspace.value.memoryQuantity ?? 1)
   const memorySlots = computed(() => compatibility.data.value?.memorySlots ?? null)
@@ -68,15 +74,18 @@ export function useDiyWorkspace(isEditing: () => boolean) {
   function clear() { if (count.value) change([]) }
   function load(workspace: Workspace) {
     change(workspace.selections.map(item => ({ ...item })), workspace.integratedGraphicsCpuId ?? 0,
-      workspace.memoryQuantity ?? 1, workspace.origin ?? null)
+      workspace.memoryQuantity ?? 1, workspace.origin ?? null, false)
   }
   // The active restoration already performs both authoritative reads. Background events must not
   // abort its requests; edits still refresh immediately and supersede the old restoration.
   const revalidate = () => {
     if (restoration.value.phase === 'running') return
-    // Quotation refreshes silently to avoid flickering prices/scores; compatibility always clears
-    // any previous pass state until the server confirms current parameters still pass.
+    // Returning to the page clears any previous pass state until the server confirms current parameters.
     void quotation.refreshSilently(); void compatibility.refresh()
+  }
+  const revalidateSilently = () => {
+    if (restoration.value.phase === 'running') return
+    void quotation.refreshSilently(); void compatibility.refreshSilently()
   }
 
   /**
@@ -125,6 +134,7 @@ export function useDiyWorkspace(isEditing: () => boolean) {
 
   let refreshTimer: number | undefined
   const onVisible = () => { if (document.visibilityState === 'visible') revalidate() }
+  const onPeriodic = () => { if (document.visibilityState === 'visible') revalidateSilently() }
   function resumeRestoration() {
     const pending = restorationPending.value
     if (!pending) return false
@@ -138,7 +148,7 @@ export function useDiyWorkspace(isEditing: () => boolean) {
     if (!resumeRestoration()) revalidate()
     window.addEventListener('focus', revalidate)
     document.addEventListener('visibilitychange', onVisible)
-    refreshTimer = window.setInterval(onVisible, 30_000)
+    refreshTimer = window.setInterval(onPeriodic, 30_000)
   })
   onUnmounted(() => {
     workspaceActive.value = false

@@ -237,9 +237,11 @@ test('a late quotation cannot overwrite a replacement configuration', async ({ p
   })
   await page.goto('/#diy')
   const configuration = page.getByRole('region', { name: '当前配置' })
+  await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥0.00')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
   await pending
-  await expect(configuration.getByLabel('当前参考总价')).toHaveText('正在核价…')
+  await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥0.00')
+  await expect(configuration.getByLabel('当前参考总价')).not.toHaveText('正在核价…')
   await page.getByRole('button', { name: '选择 AMD Ryzen 7 7800X3D', exact: true }).click()
   await expect(configuration.getByLabel('当前参考总价')).toHaveText('¥2,399.00')
   release()

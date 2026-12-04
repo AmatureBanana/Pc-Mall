@@ -6,7 +6,7 @@ import HardwareIcon from './HardwareIcon.vue'
 import ProductPerformanceTags from './ProductPerformanceTags.vue'
 import ScoreDisplay from './ScoreDisplay.vue'
 import { categoryTips, performanceScenes, selectionOrder } from './beginnerGuide'
-import { formatPrice, formatParameter, imageFallback, loadProduct, loadProducts, motherboardPlatform } from './catalog'
+import { formatPrice, formatParameter, imageFallback, loadProduct, loadProducts, motherboardPlatform, type Product } from './catalog'
 import { formatDateTime } from './dateTime'
 import { describeRestoration, hardwareCategories, hardwareDisplayOrder, hardwareLabels, isDiyAssessment,
   seenSnapshot, type DiyAssessment, type HardwareCategory, type SeenSnapshot } from './diy'
@@ -19,6 +19,7 @@ import { beginWorkspaceSignIn } from './workspaceSession'
 import { takeRecommendation, recommendedWorkspace } from './recommendation'
 import { recommendationScenarios, scoringScenarios } from './sceneScoring'
 
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
 const emit = defineEmits<{ 'session-expired': [] }>()
 const activeCategory = ref<HardwareCategory>('CPU')
 const searchInput = ref('')
@@ -42,8 +43,20 @@ watch(editing, (edit, previous) => {
     load(edit.workspace)
   } else if (previous?.previousWorkspace) load(previous.previousWorkspace)
 }, { immediate: true })
-const { data: quote, status: quoteStatus, error: quoteError, refresh: refreshQuote } = quotation
-const { data: check, status: checkStatus, error: checkError, refresh: refreshCheck } = compatibility
+const { data: quote, status: quoteStatus, pending: quotePending, error: quoteError, refresh: refreshQuote, invalidate: invalidateQuote } = quotation
+const { data: check, status: checkStatus, pending: checkPending, error: checkError, refresh: refreshCheck, invalidate: invalidateCheck } = compatibility
+const assessedCoreKey = ref('')
+watch(() => props.active, (active, previous) => {
+  if (active === previous || restoration.value.phase === 'running') return
+  if (!active) {
+    assessedCoreKey.value = ''
+    invalidateQuote()
+    invalidateCheck()
+  } else {
+    if (!quotePending.value) void refreshQuote()
+    if (!checkPending.value) void refreshCheck()
+  }
+})
 const transferBaseline = ref<SeenSnapshot | null>(null)
 watch([transferOpen, quote, check], ([open, currentQuote, currentCheck]) => {
   if (!open) transferBaseline.value = null
@@ -56,9 +69,23 @@ const transferChanges = computed(() => transferBaseline.value && quote.value && 
   ? describeRestoration(transferBaseline.value, quote.value, check.value) : null)
 const hasCoreSelection = computed(() => workspace.value.selections.some(item =>
   item.category === 'CPU' || item.category === 'GPU' || item.category === 'MEMORY' || item.category === 'SSD'))
-const updatingScores = computed(() => hasCoreSelection.value && quoteStatus.value === 'loading')
+const quoteUpdating = computed(() => quoteStatus.value === 'loading'
+  || (quotePending.value && quote.value?.revision !== workspace.value.revision))
+const coreSelectionKey = computed(() => [
+  selectedId('CPU') ?? '',
+  selectedId('GPU') ?? '',
+  workspace.value.integratedGraphicsCpuId ?? '',
+  selectedId('MEMORY') ?? '',
+  memoryQuantity.value,
+  selectedId('SSD') ?? '',
+].join(':'))
+watch(quote, next => {
+  if (next?.revision === workspace.value.revision) assessedCoreKey.value = coreSelectionKey.value
+})
+const updatingScores = computed(() => hasCoreSelection.value && quoteUpdating.value
+  && assessedCoreKey.value !== coreSelectionKey.value)
 const assessment = computed<DiyAssessment | null>(previous => {
-  if (updatingScores.value) return previous ?? null
+  if (hasCoreSelection.value && quoteUpdating.value && quote.value !== undefined) return previous ?? null
   const result = quote.value?.assessment
   return quoteStatus.value === 'ready' && quote.value?.revision === workspace.value.revision
     && isDiyAssessment(result) ? result : null
@@ -76,6 +103,10 @@ onMounted(() => {
 })
 const { data: products, status, error, refresh } = useCatalogRequest(
   signal => loadProducts(signal, activeCategory.value, keyword.value), '候选商品')
+const knownProducts = new Map<number, Product>()
+watch(products, items => {
+  for (const item of items ?? []) knownProducts.set(item.id, item)
+})
 const displayCategories = hardwareDisplayOrder.map(code => hardwareCategories.find(item => item.code === code)!)
 const labels: Record<HardwareCategory, string> = hardwareLabels
 const activeLabel = computed(() => labels[activeCategory.value])
@@ -88,7 +119,10 @@ const candidates = computed(() => {
   return items
 })
 const selectedId = (category: HardwareCategory) => workspace.value.selections.find(item => item.category === category)?.productId
-const quoteItem = (category: HardwareCategory) => quote.value?.items.find(item => item.category === category)
+const quoteItem = (category: HardwareCategory) => {
+  const id = selectedId(category)
+  return id === undefined ? undefined : quote.value?.items.find(item => item.category === category && item.productId === id)
+}
 const unitPrices = computed(() => Object.fromEntries(quote.value?.items.flatMap(item =>
   item.product ? [[item.category, item.product.price] as const] : []) ?? []))
 const memoryLimitsLoading = computed(() => quoteStatus.value === 'loading' || checkStatus.value === 'loading')
@@ -123,16 +157,43 @@ const canTransfer = computed(() => displayCategories.every(({ code }) => slotSel
   && checkStatus.value === 'ready' && check.value?.revision === workspace.value.revision
   && check.value.complete && check.value.corePassed && !memoryQuantityTooHigh.value
   && !['running', 'error'].includes(restoration.value.phase))
+const canClickTransfer = computed(() => canTransfer.value || (displayCategories.every(({ code }) => slotSelected(code))
+  && quoteStatus.value === 'ready' && quote.value !== undefined && quote.value.total !== null
+  && checkStatus.value === 'ready' && check.value !== undefined && check.value.complete && check.value.corePassed
+  && !memoryQuantityTooHigh.value && !['running', 'error'].includes(restoration.value.phase)
+  && (quotePending.value || checkPending.value || quote.value.revision !== workspace.value.revision
+    || check.value.revision !== workspace.value.revision)))
 const integratedParameters = computed(() => integratedGraphics.value?.parameters.filter(item => item.code.startsWith('igpu')) ?? [])
 const integratedModel = computed(() => integratedParameters.value.find(item => item.code === 'igpuModel')?.value ?? 'CPU 内置图形处理器')
-watch(() => [selectedId('CPU'), quoteItem('CPU')?.product?.revision], () => { void cpuDetails.refresh() }, { immediate: true })
+let lastCpuId: number | null | undefined = null
+let lastCpuRevision: number | undefined
+watch(() => [selectedId('CPU'), quoteItem('CPU')?.product?.revision] as const, ([cpuId, revision]) => {
+  if (cpuId !== lastCpuId) {
+    lastCpuId = cpuId
+    lastCpuRevision = revision
+    void cpuDetails.refresh()
+    return
+  }
+  if (revision === undefined) return
+  if (lastCpuRevision !== undefined && revision !== lastCpuRevision) {
+    lastCpuRevision = revision
+    void cpuDetails.refreshSilently()
+    return
+  }
+  lastCpuRevision = revision
+}, { immediate: true })
 function selectionName(category: HardwareCategory) {
   if (category === 'GPU' && integratedSelected.value) {
     if (integratedGraphics.value) return '核显 · ' + integratedModel.value
-    return cpuDetails.status.value === 'ready' && quoteStatus.value === 'ready' ? '核显 · 当前不可用' : '核显 · 正在核对规格'
+    return cpuDetails.status.value === 'ready' && quoteStatus.value === 'ready' && !quotePending.value
+      ? '核显 · 当前不可用' : '核显 · 正在核对规格'
   }
+  const id = selectedId(category)
+  if (id === undefined) return '尚未选择'
   return quoteItem(category)?.product?.name
-    ?? (selectedId(category) ? quoteStatus.value === 'loading' ? '正在查看已选配件' : '已选配件详情暂不可用' : '尚未选择')
+    ?? products.value?.find(product => product.id === id)?.name
+    ?? knownProducts.get(id)?.name
+    ?? (quoteStatus.value === 'loading' || quotePending.value ? '正在查看已选配件' : '已选配件详情暂不可用')
 }
 const ruleLabels: Record<string, string> = {
   C01: 'CPU 与主板插槽', C02: '内存代际与条数', C03: 'CPU 与散热器插槽',
@@ -218,8 +279,16 @@ function clearConfiguration() {
   sort.value = 'default'
   resetFilters()
 }
-function openTransfer() {
-  if (!canTransfer.value || transferring.value) return
+async function openTransfer() {
+  if (!canClickTransfer.value || transferring.value) return
+  if (!canTransfer.value) {
+    transferError.value = ''
+    transferring.value = true
+    try {
+      await Promise.allSettled([refreshQuote(), refreshCheck()])
+    } finally { transferring.value = false }
+    if (!canTransfer.value) return
+  }
   if (!editing.value) {
     void transferConfiguration()
     return
@@ -382,7 +451,7 @@ onMounted(() => { void refresh() })
                   <p v-else-if="assessment.recommendedScene" class="diy-performance-scenario">{{ performanceScenes[assessment.recommendedScene] }}</p>
                   <p v-if="performanceAdvice" class="diy-performance-advice">{{ performanceAdvice }}</p>
                   <p v-if="assessment.estimated">部分配件暂缺公开跑分，已结合规格估算参考分</p>
-                  <p v-if="checkStatus === 'ready' && check?.revision === workspace.revision && conflicts.length" class="diy-performance-conflict">
+                  <p v-if="checkStatus === 'ready' && conflicts.length" class="diy-performance-conflict">
                     当前配件存在兼容冲突，请先按下方建议调整后再购买
                   </p>
                 </template>
@@ -428,7 +497,7 @@ onMounted(() => { void refresh() })
             <div class="diy-actions">
               <p v-if="!editing && transferError" class="auth-error" role="alert">{{ transferError }}</p>
               <p v-if="!editing && !storageWarning" class="diy-save-note" role="status">已自动暂存在当前页面，刷新后可继续编辑。</p>
-              <div><ElButton v-if="editing" :disabled="transferring" @click="cancelEdit">取消整组编辑</ElButton><ElButton v-else :disabled="!count || transferring" aria-label="清空配置" @click="clearOpen = true"><HardwareIcon name="reset"/>重置配置</ElButton><ElButton type="primary" :disabled="!canTransfer || transferring" :loading="!editing && transferring" @click="openTransfer"><HardwareIcon name="layers"/>{{ editing ? '保存整组修改' : '转入购物车' }}</ElButton></div>
+              <div><ElButton v-if="editing" :disabled="transferring" @click="cancelEdit">取消整组编辑</ElButton><ElButton v-else :disabled="!count || transferring" aria-label="清空配置" @click="clearOpen = true"><HardwareIcon name="reset"/>重置配置</ElButton><ElButton type="primary" :disabled="!canClickTransfer || transferring" :loading="transferring" @click="openTransfer"><HardwareIcon name="layers"/>{{ editing ? '保存整组修改' : '转入购物车' }}</ElButton></div>
             </div>
           </div>
         </section>

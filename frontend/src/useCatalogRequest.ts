@@ -5,6 +5,7 @@ import { ProductRequestError } from './catalog'
 export function useCatalogRequest<T>(load: (signal: AbortSignal) => Promise<T>, subject: string) {
   const data = shallowRef<T>()
   const status = ref<'loading' | 'ready' | 'error'>('loading')
+  const pending = ref(false)
   const error = ref('')
   const retryable = ref(true)
   let activeRequest: AbortController | undefined
@@ -14,6 +15,7 @@ export function useCatalogRequest<T>(load: (signal: AbortSignal) => Promise<T>, 
     const controller = new AbortController()
     activeRequest = controller
     const keepPrevious = silent && status.value === 'ready' && data.value !== undefined
+    pending.value = true
     if (!keepPrevious) {
       data.value = undefined
       status.value = 'loading'
@@ -32,10 +34,20 @@ export function useCatalogRequest<T>(load: (signal: AbortSignal) => Promise<T>, 
         : cause instanceof Error ? cause.message : `${subject}加载失败，请稍后重试。`
       retryable.value = !(cause instanceof ProductRequestError) || cause.retryable
       status.value = 'error'
-    } finally { window.clearTimeout(timeout) }
+    } finally {
+      window.clearTimeout(timeout)
+      if (controller === activeRequest) pending.value = false
+    }
   }
   const refresh = () => run(false)
   const refreshSilently = () => run(true)
+  function invalidate() {
+    activeRequest?.abort()
+    activeRequest = undefined
+    data.value = undefined
+    status.value = 'loading'
+    pending.value = false
+  }
   onUnmounted(() => { activeRequest?.abort(); activeRequest = undefined })
-  return { data, status, error, retryable, refresh, refreshSilently }
+  return { data, status, pending, error, retryable, refresh, refreshSilently, invalidate }
 }

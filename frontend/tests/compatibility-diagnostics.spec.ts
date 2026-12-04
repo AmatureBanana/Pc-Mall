@@ -229,9 +229,11 @@ test('a late diagnostic response cannot overwrite the newer configuration', asyn
   })
 
   await page.goto('/#diy')
+  await expect(diagnostics(page)).toContainText('尚未选齐')
   await page.getByRole('button', { name: '选择 Intel Core i5-14600KF', exact: true }).click()
   await pending
-  await expect(diagnostics(page)).toContainText('正在检查配件能否搭配使用')
+  await expect(diagnostics(page)).toContainText('尚未选齐')
+  await expect(diagnostics(page)).not.toContainText('正在检查配件能否搭配使用')
   await page.getByRole('button', { name: '选择 AMD Ryzen 7 7800X3D', exact: true }).click()
   await release()
   await page.unrouteAll({ behavior: 'wait' })
