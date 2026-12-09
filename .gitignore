@@ -8,4 +8,5 @@ frontend/playwright-report/
 .env
 *.log
 __pycache__/
-.idea/jsLibraryMappings.xml
+.idea/
+.archify

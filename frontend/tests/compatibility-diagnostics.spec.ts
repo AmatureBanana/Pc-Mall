@@ -35,7 +35,7 @@ test('core admission shows only a summary without rule rows or conflict points',
   await expect(page.getByRole('button', { name: /加入购物车|立即购买/ })).toHaveCount(0)
   await page.getByText('检测详情', { exact: true }).click()
   await expect(page.getByLabel('检测详情')).toContainText('f03-core-tdp-power-v4')
-  await page.screenshot({ path: '../docs/evidence/task-11-admission.png', fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path: 'test-results/evidence/task-11-admission.png', fullPage: true, animations: 'disabled' })
 })
 
 test('automatic revalidation clears the old pass and reads changed parameters at the same revision', async ({ page }) => {
@@ -116,7 +116,7 @@ test('unfinished selections show a pending summary without rule rows or conflict
   await expect(diagnostics(page)).toContainText('尚未选齐')
   await expect(conflicts(page)).toHaveCount(0)
   await expect(diagnostics(page)).not.toContainText(/C0[1-5]|查看缺件|检测范围、版本与时间/)
-  await diagnostics(page).screenshot({ path: '../docs/evidence/task-11-pending.png', animations: 'disabled' })
+  await diagnostics(page).screenshot({ path: 'test-results/evidence/task-11-pending.png', animations: 'disabled' })
 
   await page.getByRole('navigation', { name: 'DIY 硬件分类' }).getByRole('button', { name: /^CPU / }).click()
   await page.getByRole('button', { name: '选择 Intel Core i5-14600K', exact: true }).click()
@@ -125,7 +125,7 @@ test('unfinished selections show a pending summary without rule rows or conflict
   await expect(advice).toContainText('优先选择与 CPU 插槽匹配的主板。')
   await expect(advice.getByLabel('缺少配件')).toHaveCount(0)
   await expect(advice).not.toContainText(/再核对内存代际与实际条数|尚未选择主板|尚无经确认有效的核显路径|核心通过不代表可售/)
-  await advice.screenshot({ path: '../docs/evidence/diy-simplified-advice.png', animations: 'disabled' })
+  await advice.screenshot({ path: 'test-results/evidence/diy-simplified-advice.png', animations: 'disabled' })
 
   await expect(conflicts(page)).toHaveCount(0)
 })
@@ -157,8 +157,8 @@ test('only confirmed conflicts become bullet points and disappear after a succes
   await expect(advice).toContainText('建议：换一个能装下当前板型的机箱')
   await expect(conflicts(page)).not.toContainText(/C0[1-5]|CPU 与主板插槽|待选择|未知/)
   await expect(diagnostics(page)).toContainText('发现冲突')
-  await diagnostics(page).screenshot({ path: '../docs/evidence/task-11-conflict.png', animations: 'disabled' })
-  await advice.screenshot({ path: '../docs/evidence/task-11-revision-advice.png', animations: 'disabled' })
+  await diagnostics(page).screenshot({ path: 'test-results/evidence/task-11-conflict.png', animations: 'disabled' })
+  await advice.screenshot({ path: 'test-results/evidence/task-11-revision-advice.png', animations: 'disabled' })
   await page.unroute('**/api/compatibility/check')
   await page.reload()
   await expect(diagnostics(page)).toContainText('核心检测通过')
@@ -291,7 +291,7 @@ test('configuration edits automatically update conflicts without a manual rechec
   await expect(diagnostics(page)).toContainText('尚未选齐')
   await expect(diagnostics(page)).not.toContainText('核心检测通过')
   await expect(conflicts(page)).toHaveCount(0)
-  await advice.screenshot({ path: '../docs/evidence/diy-auto-compatibility.png', animations: 'disabled' })
+  await advice.screenshot({ path: 'test-results/evidence/diy-auto-compatibility.png', animations: 'disabled' })
 })
 
 test('category colors persist until the current compatibility check resolves them', async ({ page }) => {

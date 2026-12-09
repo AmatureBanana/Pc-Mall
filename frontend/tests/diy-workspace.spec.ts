@@ -268,7 +268,7 @@ test('all eight sales units remain editable with complete core compatibility and
     await expect(configuration.getByRole('link', { name, exact: true })).toBeVisible()
     if (category === '主板') {
       await configuration.getByRole('button', { name: '替换 CPU', exact: true }).click()
-      await page.screenshot({ path: '../docs/evidence/task-11-workspace.png', fullPage: true, animations: 'disabled' })
+      await page.screenshot({ path: 'test-results/evidence/task-11-workspace.png', fullPage: true, animations: 'disabled' })
     }
   }
   await expect(configuration).toContainText('已选 8 / 8 件配件')

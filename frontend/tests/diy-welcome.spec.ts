@@ -19,7 +19,7 @@ test('task21: the default page is the DIY recommendation welcome screen', async 
   expect(productRequests).toEqual([])
   await page.reload()
   await expect(welcome).toBeVisible()
-  await page.screenshot({ path: '../docs/evidence/task21-welcome-desktop.png', fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path: 'test-results/evidence/task21-welcome-desktop.png', fullPage: true, animations: 'disabled' })
   expect(errors).toEqual([])
 })
 

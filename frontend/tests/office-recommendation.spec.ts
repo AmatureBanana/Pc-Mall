@@ -11,7 +11,7 @@ test('task21: office budget creates a real scored plan and imports all selection
   await expect(result).toContainText('/ 100')
   await expect(result.getByRole('link')).toHaveCount(7)
   const scoreText = await result.locator('.recommendation-score .score-display strong').innerText()
-  await page.screenshot({ path: '../docs/evidence/task21-office-result.png', fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path: 'test-results/evidence/task21-office-result.png', fullPage: true, animations: 'disabled' })
   await result.getByRole('button', { name: '转入 DIY 调整', exact: true }).click()
   await expect(page).toHaveURL(/#diy$/)
   const summary = page.getByRole('region', { name: '场景适配评分', exact: true })

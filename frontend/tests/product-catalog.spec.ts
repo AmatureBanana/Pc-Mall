@@ -208,7 +208,7 @@ test('SYS-T01 catalog: guest opens memory details and can reload the direct URL'
   await page.reload()
   await expect(dialog.getByRole('row', { name: /^内存容量/ })).toContainText('16 GB')
   await expect(dialog).toBeInViewport()
-  await page.screenshot({ path: '../docs/evidence/task-02-memory-detail.png', fullPage: true, animations: 'disabled' })
+  await page.screenshot({ path: 'test-results/evidence/task-02-memory-detail.png', fullPage: true, animations: 'disabled' })
   await dialog.getByRole('button', { name: '关闭详情' }).click()
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('article')).toHaveCount(allProducts)

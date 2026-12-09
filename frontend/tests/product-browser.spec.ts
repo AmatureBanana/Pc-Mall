@@ -12,7 +12,7 @@ test('SYS-T01 subset: guest sees products from the real backend', async ({ page,
   await expect(card.getByText('1,499.00', { exact: false })).toBeVisible()
   await expect(card.getByText('库存 12 件')).toBeVisible()
   await expect(page.getByRole('article')).toHaveCount(13)
-  await page.screenshot({ path: '../docs/evidence/task-01-storefront.png', fullPage: true })
+  await page.screenshot({ path: 'test-results/evidence/task-01-storefront.png', fullPage: true })
 })
 
 test('request failure is explicit and retry recovers from the real backend', async ({ page }) => {

@@ -1,191 +1,112 @@
-# 开发、配置与测试手册
+# 开发、部署与验收指南
 
-本文档面向参与 **装机猫（`pc-mall`）** 开发、调试、构建与验收的工程师和协作代理，集中记录环境依赖、本地数据库隔离、配置契约、迁移边界及测试运行方式。
+## 环境前置
 
-如需面向空库的演示部署与五条验收路径，另见 [空库部署与演示](delivery.md)。
+面向 Windows PowerShell 7（`pwsh`）：
+- **JDK 21**（配置 `JAVA_HOME`）、**Node.js 22.12+**、**MySQL 8.0**（复用本机安装目录，不修改系统服务）、**Python 3**（离线性能数据核验）与 **桌面 Edge**（Playwright 默认使用本机 `msedge`）。
+- 构建工具与核心版本由仓库锁文件固定：Maven Wrapper `3.9.11`、Spring Boot `3.5.16`、MyBatis Starter `3.0.5`、Vue `3.5.44`、Element Plus `2.14.7`、Vite `8.3.5`、Playwright `1.64.1`。
 
-## 环境与锁定依赖
-
-- **JDK 21**（本机已验证 Oracle JDK 21.0.10）
-- **Node.js 22.12+**（本机已验证 24.22.1 / npm 12.2.2）
-- **MySQL 8.0**（已验证 8.0.45）；复用本机安装目录中的二进制，项目实例不注册系统服务
-- **Maven Wrapper 3.9.11**（首次运行需联网下载）；Java 依赖由 Spring Boot 3.5.16 BOM 固定，MyBatis Starter 3.0.5；前端直接依赖精确版本（Vue 3.5.44、Element Plus 2.14.7、Vite 8.3.5、Playwright 1.64.1）随 `frontend/package-lock.json` 提交
-- **PowerShell 7、Edge**（Playwright 默认使用本机 `msedge`，不自动下载另一套浏览器）
-
-兼容说明与来源边界见 [MyBatis Spring Boot Starter 官方文档](https://mybatis.org/spring-boot-starter/mybatis-spring-boot-autoconfigure/)、[Vite](https://vite.dev/guide/)、[Element Plus](https://element-plus.org/en-US/guide/installation.html) 及 [数据来源与许可](data-sources.md)。
-
-## 一次性本地数据库初始化
-
-在仓库根目录执行（路径按本机安装位置调整）：
+## 本地隔离数据库
 
 ```powershell
-$env:JAVA_HOME = 'D:\Java'
-$env:MAVEN_USER_HOME = "$PWD\.local\maven-user"
-./scripts/local-db.ps1 -MySqlHome 'D:\MySQL\MySQL Server 8.0'
-. ./.local/env.ps1
-```
+# 启动或首次初始化隔离 MySQL（默认监听 127.0.0.1:33307）
+./scripts/local-db.ps1 start -MySqlHome '<MySQL 8.0 安装目录>'
 
-行为约定：
-
-- 默认实例仅监听 `127.0.0.1:33307`，数据保存在 `.local/mysql-data`，错误日志在 `.local/mysql-error.log`。
-- 自动建立 `pc_mall_demo` 与 `pc_mall_test` 两个 schema 及各自最小权限账户（无跨库或全局权限），随机凭据写入被 Git 忽略的 `.local/env.ps1`，初始化 SQL 成功后自动删除，不触碰系统原有 MySQL 实例。
-- 首次成功验证两个账户后写入 `.local/mysql-ready`。再次运行仅启动或检查同一实例，不重新建库。若存在凭据却缺少就绪标记、配置或数据目录，脚本会拒绝半成品状态且不自动删库重建。
-- 停止本地实例：
-
-```powershell
+# 停止实例
 ./scripts/local-db.ps1 stop
 ```
 
-## 开发启动与同源打包
+首次启动会自动创建 `pc_mall_demo` 与 `pc_mall_test` 两个最小权限库/账户，并将随机凭据写入被 Git 忽略的 `.local/env.ps1`；复测时可在独立目录复制仓库并传 `-Port 33318`。
 
-### 前后端分离开发态
+## 启动与部署
 
-两个终端分别执行：
+### 1. 前后端分离开发（推荐日常开发）
 
 ```powershell
-# 终端 1（仓库根目录，先配置 JAVA_HOME）
+# 终端 1：后端（自动加载 .local/env.ps1）
 ./scripts/dev-backend.ps1
-```
 
-```powershell
-# 终端 2
+# 终端 2：前端（首次或锁文件更新时先执行 npm ci）
 cd frontend
-npm.cmd ci
-npm.cmd run dev
+npm run dev
 ```
 
-打开 `http://127.0.0.1:5173`，Vite 将 `/api` 代理至 `http://127.0.0.1:8080`。后端启动脚本自动加载 `.local/env.ps1`；数据库连接缺失、不可用或 Flyway 迁移失败时直接启动失败，不回退到内存数据库。
+访问 `http://127.0.0.1:5173`（Vite 将 `/api` 代理到 `127.0.0.1:8080`）。数据库不可用或 Flyway 迁移失败时后端直接报错退出，无内存库回退。
 
-### 同源构建与 JAR 启动
+### 2. 同源单 JAR 打包与演示部署
 
-先停止正在运行的 Vite（Windows 会锁定其原生构建模块）及持有 `target` JAR 的进程，再执行：
+停止占用 Vite 或旧 JAR 的进程后，在仓库根目录执行：
 
 ```powershell
-./scripts/package.ps1
-. ./.local/env.ps1
-& "$env:JAVA_HOME\bin\java.exe" -jar target/pc-mall-0.1.0.jar
+$env:MAVEN_USER_HOME = "$PWD\.local\maven-user"   # 可选：隔离 Maven 缓存
+./scripts/package.ps1                             # 打包 frontend/dist 进同源 JAR（跳过测试）
+./scripts/start-with-admin.ps1 -Username demo_admin
 ```
 
-打开 `http://127.0.0.1:8080`。构建或重启后刷新已打开的浏览器标签页，避免旧静态资源与新接口错位。
+- `start-with-admin.ps1` 通过隐藏输入读取初始管理员密码（8～64 字符、UTF-8 ≤ 72 字节）；库中已有管理员时保留原账户。
+- 访问 `http://127.0.0.1:8080`；重启已打包服务时可直接运行 `. ./.local/env.ps1; java -jar target/pc-mall-0.1.0.jar`。
 
-- 该命令跳过测试；测试须按下方测试章节单独执行。
-- 等效手动构建为 `frontend` 下执行 `npm ci`、`npm run build`，再在根目录执行 `./mvnw.cmd -Pdemo -DskipTests package`。若未先构建前端产物，`-Pdemo` 会由 `maven-enforcer-plugin` 明确失败。
+## 环境变量契约
 
-### 首次初始化管理员
-
-在已构建 JAR 且停止已有演示服务后执行：
-
-```powershell
-./scripts/start-with-admin.ps1 -Username your_admin
-```
-
-脚本通过隐藏输入读取密码（8～64 个 Unicode 字符且 UTF-8 不超过 72 字节），密码不进入命令行、脚本或仓库。库中已有任意管理员时不再创建、重置密码或提权；未提供初始化凭据也可正常启动（仅开放普通用户注册）。认证与权限细节见 [认证说明](authentication.md)。
-
-## 环境变量与配置契约
-
-| 环境变量 | 含义 |
+| 环境变量 | 说明 |
 | --- | --- |
-| `DB_URL` | 演示库 JDBC URL，示例 `jdbc:mysql://127.0.0.1:33307/pc_mall_demo` |
-| `DB_USERNAME` / `DB_PASSWORD` | 演示库账户 / 密码，无默认值 |
-| `TEST_DB_URL` | 专用测试库 JDBC URL，schema 必须为 `pc_mall_test` |
-| `TEST_DB_USERNAME` / `TEST_DB_PASSWORD` | 测试库账户必须为 `pc_mall_test`，密码无默认值 |
-| `PORT` | 后端监听端口，默认 `8080`（绑定 `127.0.0.1`；修改时同步调整 Vite 代理） |
-| `BROWSER_BASE_URL` | Playwright 验收服务地址，默认 `http://127.0.0.1:8080` |
-| `BROWSER_ADMIN_USERNAME` / `BROWSER_ADMIN_PASSWORD` | 单独运行需管理员权限的 Playwright 用例时提供的测试服务管理员凭据 |
-| `JAVA_HOME` | JDK 21 安装目录 |
-| `MAVEN_USER_HOME` | 可选，Maven Wrapper 缓存目录；建议设为 `.local/maven-user` |
-| `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` | 可选，成对提供的初始管理员凭据；不写入仓库 |
-| `SESSION_COOKIE_SECURE` | 本机 HTTP 默认 `false`，HTTPS 部署设 `true`；Session 始终 `HttpOnly`、`SameSite=Lax` |
-| `LOGIN_MAX_FAILURES` | 登录失败阈值，默认 `5`；按用户名及实际连接 IP 独立限制 |
-| `LOGIN_MAX_KEYS` | 内存活动限流键上限，默认 `10000`，至少 `2`；受限请求不创建新键 |
-| `LOGIN_FAILURE_WINDOW` / `LOGIN_LOCK_DURATION` | 失败窗口 / 锁定时间，均默认 `15m`，必须为正值 |
+| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | 演示库连接（如 `jdbc:mysql://127.0.0.1:33307/pc_mall_demo`），无默认值 |
+| `TEST_DB_URL` / `TEST_DB_USERNAME` / `TEST_DB_PASSWORD` | 专用测试库连接，schema 与账户必须为 `pc_mall_test` |
+| `PORT` | 后端回环端口，默认 `8080` |
+| `SESSION_COOKIE_SECURE` | 本机 HTTP 默认 `false`，HTTPS 设为 `true`（Cookie 始终 `HttpOnly`、`SameSite=Lax`） |
+| `ADMIN_BOOTSTRAP_USERNAME` / `ADMIN_BOOTSTRAP_PASSWORD` | 首次初始化管理员凭据，成对注入进程环境，不入库 |
+| `BROWSER_BASE_URL` / `BROWSER_ADMIN_USERNAME` / `BROWSER_ADMIN_PASSWORD` | 单独运行需认证的 Playwright 用例时指定 |
+| `LOGIN_MAX_FAILURES` / `LOGIN_MAX_KEYS` / `LOGIN_FAILURE_WINDOW` / `LOGIN_LOCK_DURATION` | 登录限流，默认 `5` / `10000` / `15m` / `15m` |
 
-**测试库安全保护红线**：
+> **测试库保护红线**：`test` profile 启动前执行数据源守卫，拒绝非 `pc_mall_test` 的 schema/账户、非法 JDBC 参数及 Flyway/Hikari 身份覆盖，杜绝误连演示库。
 
-- 测试配置守卫在数据源与 Flyway 初始化前执行，拒绝缺失变量、非 `pc_mall_test` 的 schema 或用户名、与显式测试变量不一致的数据源覆盖，也禁止 Flyway 独立连接、目标 schema 及 Hikari 连接身份覆盖。
-- 测试 JDBC 查询参数仅允许 `characterEncoding`、`connectionTimeZone`、`connectTimeout`、`socketTimeout`、`sslMode`、`allowPublicKeyRetrieval`，禁止通过 URL 改写账户或数据库。
-- `test` profile 无演示库或内存库回退，启动时保持 Flyway 开启（仅故障注入测试在自身不可连接端口配置中禁用迁移）。
+## 数据库迁移边界
 
-## 数据库迁移与夹具边界
+Flyway 禁止修改已执行的历史迁移，所有结构与数据变更须新增版本文件：
 
-Flyway 在应用启动时校验并执行版本化 SQL，禁止改写历史迁移文件；后续结构与数据变更必须通过新增迁移交付。
-
-| 运行配置 | 加载位置与版本 | 初始目录规模 |
+| 运行配置 | 加载迁移 | 初始商品规模 |
 | --- | --- | --- |
-| 默认演示（`application.yml`） | `classpath:db/migration`（V1～V31、V37、V45）+ `classpath:db/catalog`（V32～V36、V38～V44） | 八类共 574 件在售商品（含扩展目录与大陆主流渠道筛选） |
-| 常规测试（`application-test.yml`） | 仅 `classpath:db/migration`（V1～V31、V37、V45） | 13 件基础在售夹具商品 |
-| 性能压测（`PerformanceAcceptanceIT`） | 常规基础 + 临时 `performance-acceptance-v1` 样本 | 125 件（压测结束清理本轮样本） |
+| 默认演示（`application.yml`） | `db/migration`（V1～V31、V37、V45）+ `db/catalog`（V32～V36、V38～V44） | 八类 574 件在售商品 |
+| 常规测试（`application-test.yml`） | 仅 `db/migration` | 13 件基础在售夹具 |
+| 性能压测（`PerformanceAcceptanceIT`） | 常规测试 + 临时 `performance-acceptance-v1` | 125 件（结束自动清理） |
 
-详情见 [空库部署与演示 § 数据与迁移](delivery.md#数据与迁移)、[目录扩展说明](catalog-expansion.md) 与 [分类参数契约](catalog-parameters.md)。
+## 测试与验收
 
-## 自动化测试与单文件开发循环
+### 全量自动化验收
 
-### 完整验收脚本
-
-MySQL 就绪且前端依赖已安装后，在仓库根目录运行（请先停止持有 `target` JAR 的进程，且不要占用 `18081` 端口）：
+确保本地 MySQL 已启动且 `18081` 端口空闲、无旧 JAR 进程占用：
 
 ```powershell
 ./scripts/test.ps1
 ```
 
-该脚本串行执行：真实 MySQL 后端测试 → Vue/TypeScript 类型检查 → 前后端同源打包 → Edge 浏览器端到端测试。
+串行执行：真实 MySQL 后端测试 → Vue/TypeScript 类型检查 → 同源 JAR 打包 → Edge 端到端 Playwright 测试（产物位于 `target/surefire-reports` 与 `frontend/test-results`）。
 
-- 后端与浏览器服务均使用 `test` profile 连接 `pc_mall_test`。
-- 浏览器测试服务默认监听 `18081`，临时管理员凭据仅注入进程环境，结束后自动清理该临时管理员并停止测试服务。
-- 不要在 `pc_mall_test` 手工预建管理员，以免与首次初始化验收冲突。
-- 可选参数：`-MySqlHome` 指定 MySQL CLI 路径，`-BrowserPort` 指定测试端口。
-
-### 单文件快速开发循环
+### 定向开发循环与离线数据核验
 
 ```powershell
 . ./.local/env.ps1
+./mvnw.cmd -Dtest=MixedOrderTest test                    # 单类后端测试
+cd frontend; npm run typecheck; npm test -- --grep 'diy' # 前端类型检查与定向用例
 
-# 后端按模块定向执行（示例）
-./mvnw.cmd -Dtest=ProductBrowserTest test
-./mvnw.cmd -Dtest=ProductCatalogTest test
-./mvnw.cmd -Dtest=TestDatabaseSafetyTest test
-./mvnw.cmd -Dtest=SessionAuthTest test
-./mvnw.cmd -Dtest=ProfilePasswordTest test
-./mvnw.cmd -Dtest=CatalogAdministrationTest test
-./mvnw.cmd -Dtest=UserAdministrationTest test
-./mvnw.cmd -Dtest=PriceStockTest test
-./mvnw.cmd -Dtest=CompatibilityCheckTest test
-./mvnw.cmd -Dtest=ScenarioRecommendationTest test
-./mvnw.cmd -Dtest=SingleItemCartTest test
-./mvnw.cmd -Dtest=ConfigurationCartTest test
-./mvnw.cmd -Dtest=MixedOrderTest test
-./mvnw.cmd -Dtest=OrderPaymentHistoryTest test
-./mvnw.cmd -Dtest=OrderCancellationTimeoutTest test
-./mvnw.cmd -Dtest=OrderAdministrationTest test
-
-# 前端类型检查与定向浏览器用例
-cd frontend
-npm.cmd run typecheck
-npm.cmd test -- --grep 'guest sees'
-```
-
-单独运行需认证的 Playwright 用例文件（如 `frontend/tests/profile-password.spec.ts`）时，须显式提供指向测试服务的 `BROWSER_BASE_URL` 及对应 `BROWSER_ADMIN_USERNAME` / `BROWSER_ADMIN_PASSWORD`；常规回归优先直接使用 `./scripts/test.ps1`。
-
-### 性能数据集离线核验与压测
-
-```powershell
-# 核验初始与 AMD Blender 4.3.0 性能数据包（合计 875 份官方完整提交、SHA-256 与 CC0 许可）
+# 离线性能包与压测专项
 python scripts/performance-data.py --verify
 python scripts/performance-amd-data.py --verify
-
-# 核验性能验收数据集并运行串行性能/并发专项测试
-. ./.local/env.ps1
 python scripts/verify-performance-acceptance-data.py
 ./mvnw.cmd '-Dtest=PerformanceAcceptanceIT' test
 ```
 
-## 核心接口与行为契约索引
+## 五条核心演示路径
 
-修改具体业务前，请先阅读对应契约文档以确认错误码、事务边界、并发保护与权限要求：
+1. **游客浏览与搜索**：进入「内存」搜索 `KF560C36BBE2-16`，核对详情 SKU、单根规格、性能评分、价格与库存；刷新直达详情，搜索不存在关键词确认空态。
+2. **游客 DIY 与登录恢复**：注册普通用户保持未登录，在 `/#diy` 配齐 `INTEL-I5-14600K`、`ASUS-TUF-B760M-PLUS-WIFI`、`KINGSTON-KF560C36BBE2-16`、`SAMSUNG-MZ-V9P1T0BW`、`CORSAIR-CP-9020295`、`DEEPCOOL-CC560`、`DEEPCOOL-AK400` 并选核显；核心通过后点「转入购物车」，登录后自动重验并整组入车。
+3. **三场景推荐加购**：分别在办公/游戏/创作入口输入 `20000.00` 元，对比评分与明细，导入 DIY 复验后整组入车，确认标注「来源：智能推荐」。
+4. **混合下单、支付与后台履约**：同买家购物车保留两组完整配置加一件 `CORSAIR-CP-9020295` 单品，勾选「结算订单」并模拟支付；管理员在 `/#admin/orders` 查单并「完成交易」；后台改价或下架商品后，买家订单快照不变。
+5. **主动取消与超时释放**：同 SKU 创建两笔待支付单，主动取消第一单核对 `USER` 原因与库存释放；第二单超过 30 分钟截止并经每分钟扫描后核对 `TIMEOUT` 取消与库存恢复。
 
-- **商品与目录**：[分类参数契约](catalog-parameters.md) · [目录扩展说明](catalog-expansion.md) · [性能数据契约](performance-data.md) · [全商品性能标签](product-performance-tags.md) · [容量优先评分](capacity-priority-scores.md)
-- **DIY 与兼容检测**：[DIY 工作区契约](diy-workspace.md) · [统一兼容检测](compatibility.md) · [核显支持说明](integrated-graphics.md)
-- **智能装机推荐**：[三场景预算推荐](scenario-recommendation.md) · [办公推荐说明（早期基线）](office-recommendation.md)
-- **购物车与订单**：[单品购物车](single-item-cart.md) · [配置组购物车](configuration-cart.md) · [预结算与复验](cart-checkout-preview.md) · [单品订单](single-item-orders.md) · [配置组混合下单](mixed-orders.md) · [订单查询与模拟支付](order-payment-history.md) · [取消与超时释放](order-cancellation-timeout.md)
-- **账号与管理后台**：[认证与会话安全](authentication.md) · [商品管理](catalog-administration.md) · [价格与库存调整](price-stock.md) · [用户管理](user-administration.md) · [订单履约管理](order-administration.md)
-- **交付与验收证据**：[空库部署与演示](delivery.md) · [任务 25 验收报告](evidence/task-25.md)
+## 业务契约索引
+
+- [商品目录与结构化参数](catalog.md) · [性能评分、全商品标签与数据来源](performance-and-sources.md)
+- [DIY 工作区与统一兼容检测](diy-and-compatibility.md) · [三场景预算推荐](scenario-recommendation.md)
+- [购物车与预结算契约](cart.md) · [订单、支付、取消与超时契约](orders.md)
+- [认证、个人资料与会话安全](authentication.md) · [管理后台与库存预占契约](administration.md)

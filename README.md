@@ -22,22 +22,22 @@
 ### 硬件商城与全商品性能标签
 支持八类硬件浏览、多维参数筛选、渲染参考分 / 容量评分及关键规格展示。
 
-![硬件商城首页与性能标签](docs/evidence/product-performance-tags-storefront.png)
+![硬件商城首页与性能标签](docs/assets/storefront-performance-tags.png)
 
 ### 智能装机推荐入口（办公 / 游戏 / 创作）
 按预算与使用场景一键生成完整装机方案，也可直接进入手动 DIY。
 
-![三场景预算推荐入口](docs/evidence/task21-welcome-desktop.png)
+![三场景预算推荐入口](docs/assets/recommendation-welcome.png)
 
 ### DIY 装机工作区与实时兼容诊断
 三栏结构实时联动：左侧八类配件进度、中间候选硬件与核显选择、右侧参考总价与兼容性建议。
 
-![DIY 装机工作区](docs/evidence/diy-integrated-graphics.png)
+![DIY 装机工作区](docs/assets/diy-workspace.png)
 
 ### 个人中心与订单管理
 统一管理单品订单与 DIY 整组配置订单，支持状态筛选、日期检索、模拟支付与取消操作。
 
-![用户中心与订单管理](docs/evidence/user-center-orders.png)
+![用户中心与订单管理](docs/assets/user-center-orders.png)
 
 ---
 
@@ -78,7 +78,7 @@
 ├── frontend/      # Vue 3 + TypeScript 前端应用与 Playwright 端到端测试
 ├── data/          # 可离线校验的公开硬件性能参考数据包与许可说明
 ├── scripts/       # 本地隔离 MySQL 初始化、开发启动、同源打包、管理员引导与全量验收脚本
-├── docs/          # 部署演示手册、开发与测试手册、各业务契约文档及验收证据
+├── docs/          # 部署演示手册、开发与测试手册、核心业务契约文档及界面预览图
 └── pom.xml        # Maven 配置与同源演示打包 profile（-Pdemo）
 ```
 
@@ -107,19 +107,17 @@ $env:MAVEN_USER_HOME = "$PWD\.local\maven-user"
 
 按提示输入初始管理员密码后，打开浏览器访问 **`http://127.0.0.1:8080`** 即可体验商城、DIY 装机、智能推荐与管理后台。
 
-> 如需前后端分离热更新开发、查看完整环境变量表、或运行全量后端与 Playwright 自动化验收（`./scripts/test.ps1`），请参阅 [开发、配置与测试手册](docs/development.md)。
+> 如需前后端分离热更新开发、查看完整环境变量表、五条核心演示路径或运行全量验收（`./scripts/test.ps1`），请参阅 [开发、部署与验收指南](docs/development.md)。
 
 ---
 
 ## 文档导航
 
 ### 入门、部署与开发
-- [空库部署与五条演示路径](docs/delivery.md) — 从零部署、重启、演示步骤（游客浏览、DIY 登录恢复、三场景推荐加购、混合下单履约、取消与超时）
-- [开发、配置与测试手册](docs/development.md) — 本地开发启动、环境变量契约、Flyway 迁移边界、单测与全量验收命令
-- [任务 25 验收报告](docs/evidence/task-25.md) — 实测环境、执行记录与发布条件
+- [开发、部署与验收指南](docs/development.md) — 本地隔离 MySQL、开发与同源部署、环境变量契约、Flyway 迁移边界、验收命令与五条演示路径
 
 ### 核心业务与接口契约
-- **商城与性能数据**：[分类参数](docs/catalog-parameters.md) · [目录扩展](docs/catalog-expansion.md) · [性能数据](docs/performance-data.md) · [全商品性能标签](docs/product-performance-tags.md) · [容量优先评分](docs/capacity-priority-scores.md) · [数据来源与许可](docs/data-sources.md)
-- **DIY 与智能推荐**：[DIY 工作区](docs/diy-workspace.md) · [统一兼容检测](docs/compatibility.md) · [核显支持](docs/integrated-graphics.md) · [三场景预算推荐](docs/scenario-recommendation.md)
-- **购物车与订单交易**：[单品购物车](docs/single-item-cart.md) · [配置组购物车](docs/configuration-cart.md) · [预结算复验](docs/cart-checkout-preview.md) · [混合下单](docs/mixed-orders.md) · [支付与订单历史](docs/order-payment-history.md) · [取消与超时释放](docs/order-cancellation-timeout.md)
-- **账号与管理后台**：[认证与会话安全](docs/authentication.md) · [商品管理](docs/catalog-administration.md) · [价格与库存](docs/price-stock.md) · [用户管理](docs/user-administration.md) · [订单管理](docs/order-administration.md)
+- **商城与性能数据**：[商品目录与结构化参数](docs/catalog.md) · [性能评分、全商品标签与数据来源](docs/performance-and-sources.md)
+- **DIY 与智能推荐**：[DIY 工作区与统一兼容检测](docs/diy-and-compatibility.md) · [三场景预算推荐](docs/scenario-recommendation.md)
+- **购物车与订单交易**：[购物车与预结算契约](docs/cart.md) · [订单、支付、取消与超时契约](docs/orders.md)
+- **账号与管理后台**：[认证、个人资料与会话安全](docs/authentication.md) · [管理后台与库存预占契约](docs/administration.md)
